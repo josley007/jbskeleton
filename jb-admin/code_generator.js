@@ -47,7 +47,6 @@ const file_list = `<template>
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { usePageStore } from "@/stores/page";
-import { useCommonStore } from "@/stores/common";
 import { useFs } from "@fast-crud/fast-crud";
 import createCrudOptions from "./crud";
 import { useRouter } from "vue-router";
@@ -55,8 +54,6 @@ import { useRouter } from "vue-router";
 const router = useRouter();
 
 const pageStore = usePageStore();
-
-const commonStore = useCommonStore();
 
 const props = defineProps({
 });

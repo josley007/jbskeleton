@@ -24,9 +24,17 @@ export const systemRoutes = [
     },
     component: async () => await import('@/views/sys/user/UserList.vue')
   },
-  // 角色管理 / 权限管理 / 系统设置三个页面尚未实现。
-  // 之前这里留着没有 component 的路由 + 菜单项，点进去是空白页，先摘掉；
-  // 要补页面时按 .claude/skills/jb-admin-page 的流程加回来（后端 /role、/api、/right 已就绪）。
+  {
+    path: '/system/roles',
+    name: 'SystemRoles',
+    meta: {
+      title: '角色管理',
+      cache: true
+    },
+    component: async () => await import('@/views/sys/role/RoleList.vue')
+  },
+  // 「权限管理」（Api / Right 两张表的可视化配置）和「系统设置」还没有页面。
+  // 要补的话按 .claude/skills/jb-admin-page 的流程加，后端 /api、/right 接口已就绪。
   {
     path: '/system/dictionary',
     name: 'SystemDictionary',

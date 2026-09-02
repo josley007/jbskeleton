@@ -1,4 +1,3 @@
-
 /*
  *  controller 自动注册
  * 除home文件之外的文件名为注册到router上的前缀路径

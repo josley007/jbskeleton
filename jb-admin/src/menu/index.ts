@@ -29,6 +29,11 @@ export const menu: Array<MenuItem> = [
         icon: 'User',
       },
       {
+        title: '角色管理',
+        url: '/system/roles',
+        icon: 'UserFilled',
+      },
+      {
         title: '字典管理',
         url: '/system/dictionary',
         icon: 'Notebook',

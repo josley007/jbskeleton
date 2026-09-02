@@ -71,10 +71,8 @@ Node 20+，用 yarn。装得慢就 `yarn config set registry https://registry.np
 
 | 路径 | 处理 |
 |---|---|
-| `src/views/example/` + `src/router/example.ts` + 菜单里的「功能示例」 | 删 |
-| `src/views/task/` | 上个项目的示例列表页，删 |
-| `src/dict/index.ts` 里的 `taskStatusDict` `taskTypeDict` `financeStatusDict` | 换成本项目的枚举 |
-| `src/stores/common.ts` 的 `newTaskType` | 删 |
+| `src/views/example/` + `src/router/example.ts` + 菜单里的「功能示例」 | 不用「在线表格」就删 |
+| `src/dict/index.ts` | 把 `activityStatusDict` / `accountStatusDict` 之外的枚举换成本项目的 |
 | `src/assets/alcha.png` | 换成本项目 logo |
 | `src/libs/externalApi.ts` | 只被「在线表格」的 API 选项功能用到，不用 JbExcel 就可以连组件一起删 |
 

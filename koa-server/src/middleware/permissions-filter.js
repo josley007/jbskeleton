@@ -40,7 +40,9 @@ module.exports = async (ctx, next) => {
     return;
   }
   const model = url.split('?')[0].split('/')[1];
-  const listedApis = await ApiModel.find({ model, method }).sort({ index: 1 });
+  const listedApis = await ApiModel
+    .find({ model, method, deprecated: { $ne: true } })
+    .sort({ index: 1 });
   if (!listedApis.length) {
     await next();
     return;

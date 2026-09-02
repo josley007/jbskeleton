@@ -46,14 +46,6 @@ export const useDictStore = defineStore("dict", () => {
         return item ? item.label : value;
     }
 
-    function getTaskTypeLabel(value: string) {
-        const typs = [{ value: 'delivery', label: '发货' },
-        { value: 'return', label: '退货' },
-        { value: 'pickup', label: '自提' }]
-        const item = typs.find((item) => item.value === value);
-        return item ? item.label : value;
-    }
-
     function getAccountLabel(value: string) {
         const item = accounts.value.find((item) => item._id === value);
         return item ? item.name || item.username : value;
@@ -71,7 +63,6 @@ export const useDictStore = defineStore("dict", () => {
         initValues,
         getDict,
         getDictLabel,
-        getTaskTypeLabel,
         getAccountLabel,
         getAccount,
     }

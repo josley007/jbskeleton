@@ -8,7 +8,7 @@ const {
   basePut,
   baseDel,
 } = require("./baseController");
-const { recordMappingApi } = require("../src/package/api/service");
+const { recordMappingApi, pruneOrphanApis } = require("../src/package/api/service");
 const log = require('../util/log');
 
 function formatActionName(actionName, method, url) {
@@ -21,6 +21,9 @@ function formatActionName(actionName, method, url) {
   if (method === 'PUT') return '更新';
   if (method === 'DEL') return '删除';
 }
+
+// 本轮启动登记到 Api 表的所有路由，注册完之后用来找出库里的孤儿记录
+const apiRecordTasks = [];
 
 function addMapping(router, mapping, prefix = "", model = null, f = "", config = {}) {
   let index = 0;
@@ -36,7 +39,9 @@ function addMapping(router, mapping, prefix = "", model = null, f = "", config =
     const path = (prefix + url.substring(4).trimStart()).trimStart();
     const method = url.substring(0, 4).trimEnd();
     actionName = formatActionName(actionName, method, url);
-    recordMappingApi({ path, method, model: model ? f : "", index, actionName, name, description });
+    apiRecordTasks.push(
+      recordMappingApi({ path, method, model: model ? f : "", index, actionName, name, description })
+    );
     index += 1;
     switch (method) {
       case "GET":
@@ -121,5 +126,10 @@ function addController(router) {
 module.exports = () => {
   // 扫描 /src/package下带有controller的文件夹，自动注册controller/index.js 里导出的路由。
   addController(router);
+  // 登记完成后，把库里已经没有对应路由的 Api 记录标记为 deprecated。
+  // 不阻塞路由返回，失败也只是记日志，不影响服务启动。
+  Promise.all(apiRecordTasks)
+    .then((keys) => pruneOrphanApis(keys.filter(Boolean)))
+    .catch((e) => log.error(`Api 表清理失败: ${e.message}`));
   return router.routes();
 };

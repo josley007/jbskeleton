@@ -45,6 +45,7 @@ cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 - `yarn add-model --name=order` 一条命令生成模块骨架，自带完整 CRUD
 - 分页、模糊搜索、排序、关联展开全部内置（`baseController` + `searchQueryFormat`）
 - 账号 / 角色 / 接口权限 / 数据字典 / 请求日志 / 文件上传（本地 · COS · Azure）开箱即用
+- `yarn smoke` 冒烟测试：临时端口 + 临时库跑一遍核心链路，跑完自动清理
 - 可选：Redis 缓存、定时任务、i18n、OpenAI 封装、动态表单与 PDF 导出、微信小程序与支付
 
 **前端**（`jb-admin`）
@@ -53,7 +54,7 @@ cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 - fast-crud 驱动的列表页：列、搜索、增改表单、字典下拉都写在一个 `crud.ts` 里
 - `node code_generator.js name=order` 生成页面骨架
 - axios 封装好了 token 注入、401 跳登录、统一错误提示
-- 系统管理页面（用户、字典、日志）已经做好
+- 系统管理页面（用户、角色、字典、日志）已经做好
 
 ## 给 agent 的指引
 

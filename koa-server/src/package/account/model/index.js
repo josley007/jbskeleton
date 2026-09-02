@@ -38,9 +38,11 @@ const schema = new Schema({
   },
   phone: String,
   password: { type: String, select: false },
+  // 角色名，对应 Role 表的 name。
+  // 这里刻意不写 enum：角色由 Role 表定义，写死枚举会变成第二处需要同步维护的地方。
   role: {
     type: String,
-    enum: ['admin', 'user'],
+    default: 'user',
   },
   department: {
     type: mongoose.Schema.Types.ObjectId,

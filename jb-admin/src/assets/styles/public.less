@@ -204,7 +204,9 @@ html {
     align-items: center;
   }
   .row-value {
-    /deep/ span {
+    // 这里原来写的是 Vue 2 的 /deep/，但本文件是全局样式（main.css 里 @import 进来的），
+    // 根本没有 scoped 属性需要穿透；而且 /deep/ 会让 css 压缩器解析失败，整条规则失效。
+    span {
       word-break: break-all;
     }
   }

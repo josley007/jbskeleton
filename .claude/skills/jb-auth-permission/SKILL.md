@@ -29,7 +29,8 @@ logger → 错误兜底 → ctx.state → i18n → 静态 → response(ctx.succe
 按 `Api` 表决定放不放行：
 
 1. `config/apiAccessConfig.js` 的白名单命中 → 直接放行
-2. 按 `model`（URL 第一段）+ `method` 查 `Api` 记录，正则匹配路径；**查不到记录就放行**
+2. 按 `model`（URL 第一段）+ `method` 查 `Api` 记录（跳过 `deprecated` 的），正则匹配路径；
+   **查不到记录就放行**
 3. `api.auth === 0` → 匿名可访问
 4. 没登录（`decoded._id` 为空）→ `{ code: 401 }`
 5. `api.auth === 2` → 登录即可（**新接口的默认值**）
@@ -39,13 +40,17 @@ logger → 错误兜底 → ctx.state → i18n → 静态 → response(ctx.succe
 
 | 表 | 内容 | 谁写 |
 |---|---|---|
-| `Api` | 每个接口一条：`path` `method` `model` `actionName` `name` `auth` | **启动时自动扫描 controller 写入**（`src/package/api/service`） |
-| `Right` | (user, api) 授权记录 | 人工/后台维护 |
-| `Role` | `name` `title` `permission[]` | 启动时初始化 `admin` 和 `default` 两条 |
+| `Api` | 每个接口一条：`path` `method` `model` `actionName` `name` `auth` `deprecated` | **启动时自动扫描 controller 写入**（`src/package/api/service`） |
+| `Right` | (user, api) 授权记录 | 人工 / 后台维护 |
+| `Role` | `name` `title` `permission[]` `canLoginAdmin` | 启动时初始化 `admin` 和 `user` 两条；后台「角色管理」维护 |
 
 `Api` 记录在服务启动时自动生成，`auth` 默认 **2**（路径含 `login` 的给 0）。
-已存在的记录只会更新 `name` / `description` / `actionName`，**`auth` 不会被覆盖**——
-所以手工调过的权限重启不会丢，但改了路径会留下一条孤儿记录，需要手动清。
+已存在的记录只会更新 `name` / `description` / `actionName`，**`auth` 不会被覆盖**，
+手工调过的权限重启不会丢。
+
+改了路径之后，旧记录会在下次启动时被标记 `deprecated: true` 并不再参与鉴权。
+**只标记不删除**——`Right` 表引用着这些 id，删掉会留下悬空授权；路径改回来时标记会自动取消。
+`-disable` 掉的模块，其接口记录同样会被标记，重新启用后自动恢复。
 
 ## 3. 常见需求怎么做
 
@@ -91,8 +96,8 @@ async function getAll(ctx) {
 ## 4. 账号体系
 
 - `Account`：`username`（唯一）/ `phone` / `password`(bcrypt, `select: false`) / `name` /
-  `role`(String, enum `['admin','user']`) / `department` / `status`(`pending|active|inactive`) /
-  自增 `id` / 业务码 `uuid`。
+  `role`(String，对应 `Role.name`，默认 `user`) / `department` /
+  `status`(`pending|active|inactive`) / 自增 `id` / 业务码 `uuid`。
 - 首次启动自动建 **`admin` / `Sharing2@`**，角色 `admin`。上线前必须改密码。
 - 相关接口都在 `src/package/home/controller`：
   `POST /login`、`POST /register`（**要求调用者是 admin**）、`POST /resetPwd`（返回随机新密码）、
@@ -100,17 +105,23 @@ async function getAll(ctx) {
 - 密码有弱口令黑名单，改密码要求 ≥ 6 位。
 - 登录成功写 `Token` 表（30 天）并清掉该用户旧记录；配了 Redis 也会写一份。
 
-## 5. 登录角色白名单
+## 5. 角色定义在 `Role` 表，不在代码里
 
-`src/package/home/controller/index.js` 顶部：
+**`Role` 表是角色的唯一定义来源**，`Account.role` 存的就是 `Role.name` 这个字符串。
+模型上刻意没写 enum、代码里也没有角色白名单，加角色不需要改代码：
 
-```js
-// 必须和 Account 模型 role 字段的 enum 保持一致
-const LOGIN_ALLOWED_ROLES = ['admin', 'user'];
-```
+1. 在后台「系统管理 → 角色管理」新建一条，或直接往 `Role` 表插一条
+2. 把账号的 `role` 改成这个 `name`
 
-只有列在这里的角色能登录后台。**新项目加角色时，这里和 `Account` 模型的 enum 要一起改**，
-两边对不上会出现「账号角色错误」——这个报错基本都是这个原因。
+登录时会查 `Role`：
+- 角色名在表里不存在 → `账号角色 "xxx" 未在角色表中定义`
+- 角色的 `canLoginAdmin` 为 false → `该角色不允许登录后台`（用来区分只用 App / 小程序的角色）
+
+内置两条：`admin`（含 read/create/update/delete 全部权限）和 `user`（无权限），
+都带 `default: 1` 标记，后台不允许删除。
+
+> 老库里可能还有一条名为 `default` 的角色（早期版本的种子数据），留着不影响，
+> 但账号的 `role` 应该用 `user`。
 
 ## 6. JWT 配置
 

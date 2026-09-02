@@ -48,7 +48,9 @@ module.exports = {
   （所以 `/login`、`/register` 挂在 `home` 模块下）。
 - 文件夹名以 **`-disable` 结尾的模块整个跳过不注册**。要临时关掉一个模块，重命名即可
   （现成的 `miniapp-disable`、`mp_user-disable`、`order-disable` 就是这么关的）。
-- 每个 key 都会被 `recordMappingApi` 写进 `Api` 集合（权限体系靠它，见 `jb-auth-permission`）。
+- 每个 key 都会被登记进 `Api` 集合（权限体系靠它，见 `jb-auth-permission`）。
+  **改了路径之后**，旧记录会在下次启动时被标记 `deprecated: true`（只标记不删除，
+  这样原来配好的 `auth` 和 `Right` 授权在路径改回来时还能复用），并且不再参与鉴权。
 
 ### 路由顺序有坑
 
@@ -129,7 +131,8 @@ module.exports = mongoose.model('Order', schema);   // 模型名首字母大写
 | `PUT /` | `basePut` | 按 **body 里的 `_id`** 更新；传数组则批量 |
 | `DEL /` | `baseDel` | 按 **query 参数 `id`** 删除，支持 `?id=a,b,c` 或数组 |
 
-注意 `PUT` 的 id 在 body、`DEL` 的 id 在 query，两者不一致，这是历史约定，照做即可。
+id 放哪都行：`PUT` / `DEL` 都会依次找 `body._id` → `body.id` → `:id` 路径参数 → `?id=`。
+习惯写法是 `PUT` 放 body、`DEL` 放 query，跟着写就不会错；找不到 id 时会明确报错而不是静默失败。
 
 ### 列表支持的 query 参数
 

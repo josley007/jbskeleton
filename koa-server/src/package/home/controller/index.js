@@ -26,10 +26,6 @@ function getIp(ctx) {
   return ip;
 }
 
-// 允许登录后台的角色。必须和 src/package/account/model 里 role 字段的 enum 保持一致，
-// 新项目按自己的角色体系改这里（以及 Account 模型的 enum）。
-const LOGIN_ALLOWED_ROLES = ['admin', 'user'];
-
 const SIMPLE_PWD = [
   'password',
   '123456',
@@ -95,8 +91,14 @@ async function login(ctx, next) {
       ctx.error(400, '账号已停用');
       return;
     }
-    if (LOGIN_ALLOWED_ROLES.indexOf(account.role) === -1) {
-      ctx.error(400, '账号角色错误');
+    // 能不能登录后台由 Role 表说了算，不再维护一份硬编码白名单
+    const roleRecord = await Role.findOne({ name: account.role });
+    if (!roleRecord) {
+      ctx.error(400, `账号角色 "${account.role}" 未在角色表中定义`);
+      return;
+    }
+    if (roleRecord.canLoginAdmin === false) {
+      ctx.error(400, '该角色不允许登录后台');
       return;
     }
     if (SIMPLE_PWD.indexOf(password) > -1) {

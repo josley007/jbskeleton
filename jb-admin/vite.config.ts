@@ -28,6 +28,19 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url))
     }
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // 只把「没有别的库依赖它们」的重量级叶子库单独拆出来（表格导出相关），
+        // 首屏不会加载它们。刻意不去拆 vue / element-plus / fast-crud ——
+        // fast-crud 的 ui-element 包着 element-plus，硬拆容易踩到初始化顺序问题。
+        manualChunks: {
+          'vendor-sheet': ['xlsx', 'exceljs'],
+          'vendor-json-view': ['vue-json-pretty']
+        }
+      }
+    }
+  },
   css: {
     preprocessorOptions: {
       less: {

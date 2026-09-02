@@ -4,31 +4,31 @@ const Role = require('../src/package/role/model');
 const crypt = require('./cryptPWD');
 const log = require('./log');
 
+// 内置角色。名字必须和 Account.role 存的值一致 —— Role 表是角色的唯一定义来源。
+const DEFAULT_ROLES = [
+  {
+    name: 'admin',
+    title: '系统管理员',
+    permission: ['read', 'create', 'update', 'delete'],
+    canLoginAdmin: true,
+    default: 1,
+  },
+  {
+    name: 'user',
+    title: '普通用户',
+    permission: [],
+    canLoginAdmin: true,
+    default: 1,
+  },
+];
+
 async function initRole() {
-  // default Role
-  const defaultRole = await Role.findOne({ name: 'default' });
-  if (!defaultRole) {
-    const model = new Role({
-      name: 'default',
-      title: '普通用户',
-      permission: [],
-      default: 1,
-    });
-    const result = await model.save();
-    log.info(`Init default role => ${result._id}`);
-  }
-  // admin role
-  const admin = await Role.findOne({ name: 'admin' });
-  if (!admin) {
-    const adminModel = new Role({
-      name: 'admin',
-      title: '系统管理员',
-      permission: ['read', 'update', 'delete', 'create'],
-      default: 1,
-    });
-    const result = await adminModel.save();
-    log.info(`Init admin role => ${result._id}`);
-  }
+  await Promise.all(DEFAULT_ROLES.map(async (role) => {
+    const exist = await Role.findOne({ name: role.name });
+    if (exist) return;
+    const result = await new Role(role).save();
+    log.info(`Init role [${role.name}] => ${result._id}`);
+  }));
 }
 
 async function initAdmin() {

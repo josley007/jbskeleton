@@ -8,6 +8,12 @@ const log = require('../util/log');
 
 // 开发环境把真实错误回给调用方，生产环境只回通用文案。
 // 之前所有 catch 都只回一句 Invalid entity，接口 400 时完全看不出原因。
+// PUT 习惯把 id 放 body、DEL 习惯放 query，这里两种都认，省得调用方记错位置。
+function resolveId(ctx) {
+  const body = ctx.request.body || {};
+  return body._id || body.id || ctx.params.id || ctx.query._id || ctx.query.id || null;
+}
+
 function failMessage(error, fallback) {
   if (process.env.NODE_ENV === 'production') return fallback;
   return (error && error.message) || fallback;
@@ -159,8 +165,13 @@ module.exports = {
         ).exec()));
         ctx.success(body.length);
       } else {
+        const id = resolveId(ctx);
+        if (!id) {
+          ctx.error(400, '缺少 id：请在 body 里带 _id，或用 /xxx/:id');
+          return;
+        }
         const record = await Model.findByIdAndUpdate(
-          ctx.request.body._id,
+          id,
           {
             ...ctx.request.body,
             updatedBy: ctx.user._id ? ctx.user._id : null,
@@ -197,11 +208,9 @@ module.exports = {
   async baseDel(ctx, Model, next) {
     try {
       Model = Model || getModelFromUrl(ctx);
-      let { id } = ctx.query;
-      const { _id } = ctx.query;
-      id = id || _id;
+      let id = resolveId(ctx);
       if (!id) {
-        ctx.error(400, 'Invalid id');
+        ctx.error(400, '缺少 id：请用 ?id=xxx（支持逗号分隔批量），或在 body 里带 id');
         return;
       }
       try {

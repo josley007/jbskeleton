@@ -116,6 +116,26 @@ async function main() {
   j = await r.json();
   check('批量 PUT 返回时写入已完成', j.data.totalNum === 5, `已更新 ${j.data.totalNum} 条`);
 
+  // PUT 的 id 放 query 也认（原来只读 body 里的 _id）
+  r = await fetch(`${BASE}/dict?needPage=1&type=smoke&skipPaging=true`, { headers: auth });
+  j = await r.json();
+  const one = j.data.items[0];
+  await fetch(`${BASE}/dict?id=${one._id}`, {
+    method: 'PUT', headers: auth, body: JSON.stringify({ label: 'by-query' }),
+  });
+  r = await fetch(`${BASE}/dict/${one._id}`, { headers: auth });
+  j = await r.json();
+  check('PUT 的 id 放 query 也能更新', j.data && j.data.label === 'by-query', `label=${j.data && j.data.label}`);
+
+  // DEL 的 id 放 body 也认（原来只读 query）
+  r = await fetch(`${BASE}/dict`, {
+    method: 'DELETE', headers: auth, body: JSON.stringify({ id: one._id }),
+  });
+  const delOneOk = (await r.json()).code === 200;
+  r = await fetch(`${BASE}/dict/${one._id}`, { headers: auth });
+  j = await r.json();
+  check('DEL 的 id 放 body 也能删除', delOneOk && !j.data, `delOk=${delOneOk}`);
+
   // 批量删除
   r = await fetch(`${BASE}/dict?needPage=1&type=smoke&skipPaging=true`, { headers: auth });
   j = await r.json();
@@ -125,6 +145,27 @@ async function main() {
   r = await fetch(`${BASE}/dict?needPage=1&type=smoke&skipPaging=true`, { headers: auth });
   j = await r.json();
   check('批量删除生效', delOk && j.data.totalNum === 0, `剩余 ${j.data.totalNum} 条`);
+
+  // 内置角色（Role 表是角色的唯一定义来源）
+  r = await fetch(`${BASE}/role?pageSize=100`, { headers: auth });
+  j = await r.json();
+  const roles = (j.data && j.data.items) || [];
+  check(
+    '内置角色 admin / user 已初始化',
+    ['admin', 'user'].every((n) => roles.some((x) => x.name === n)),
+    roles.map((x) => x.name).join(','),
+  );
+
+  // Api 表登记 + 孤儿记录清理
+  r = await fetch(`${BASE}/api?pageSize=500`, { headers: auth });
+  j = await r.json();
+  const apis = (j.data && j.data.items) || [];
+  const orphans = apis.filter((a) => a.deprecated);
+  check(
+    'Api 表已登记路由且无孤儿记录',
+    apis.length > 20 && orphans.length === 0,
+    `共 ${apis.length} 条，deprecated ${orphans.length} 条`,
+  );
 
   // 开发环境返回真实错误
   r = await fetch(`${BASE}/account/not-an-objectid`, { headers: auth });
