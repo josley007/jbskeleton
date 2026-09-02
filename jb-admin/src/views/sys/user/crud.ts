@@ -1,0 +1,250 @@
+import { type CreateCrudOptionsProps, type CreateCrudOptionsRet, dict } from '@fast-crud/fast-crud'
+import type { UserPageQuery } from '@fast-crud/fast-crud'
+import { baseAdd, baseDel, baseEdit, basePage } from '@/plugin/request/index'
+import request from '@/plugin/request/index'
+import { accountStatusDict } from '@/dict'
+import { ElMessageBox, ElMessage } from 'element-plus'
+
+const pageRequest = (query: UserPageQuery) => {
+  return basePage('account', query)
+}
+
+const addRequest = ({ form }: any) => {
+  return request({
+    url: '/register',
+    method: 'post',
+    data: form
+  })
+}
+
+const editRequest = ({ form }: any) => {
+  return baseEdit('account', form)
+}
+
+const delRequest = ({ row }: any) => {
+  throw new Error('delRequest not implemented')
+}
+
+export default function ({ crudExpose, context }: CreateCrudOptionsProps): CreateCrudOptionsRet {
+  const { getFormRef, getFormData } = crudExpose
+  const validatePass1 = async (rule: any, value: string) => {
+    if (value === '') {
+      throw new Error('请输入密码')
+    }
+    if (getFormData().confirmPassword !== '') {
+      const formRef = getFormRef().getFormRef()
+      const validateFields = formRef.validateFields || formRef.validateField
+      validateFields(['confirmPassword'])
+    }
+  }
+  const validatePass2 = async (rule: any, value: string) => {
+    if (value !== getFormData().password) {
+      throw new Error('两次输入密码不一致!')
+    }
+  }
+  return {
+    crudOptions: {
+      // 自定义crudOptions配置
+      request: {
+        pageRequest: (query: UserPageQuery) => {
+          return pageRequest({ ...query })
+        },
+        addRequest,
+        editRequest,
+        delRequest
+      },
+      rowHandle: {
+        buttons: {
+          edit: { show: true, dropdown: true },
+          remove: { show: false },
+          view: { show: true },
+          resetPWD: {
+            dropdown: true,
+            type: 'primary',
+            text: '重置密码',
+            size: 'small',
+            click: ({ row }) => {
+              ElMessageBox.confirm('确定要重置密码吗?', '提示', {
+                type: 'warning'
+              })
+                .then(() => {
+                  request({
+                    url: '/resetPwd',
+                    method: 'post',
+                    data: { _id: row._id }
+                  }).then(() => {
+                    ElMessage.success('重置成功')
+                  })
+                })
+                .catch(() => {})
+            }
+          }
+        }
+      },
+      columns: {
+        id: {
+          title: '编号',
+          type: 'text',
+          search: { show: true },
+          column: {
+            align: 'center',
+            resizable: true,
+            width: 80,
+            sortable: 'custom'
+          }
+        },
+        uuid: {
+          title: '账号代码',
+          type: 'text',
+          search: { show: true },
+          readonly: true,
+          width: 120,
+          basic: true
+        },
+        username: {
+          title: '账号',
+          type: 'text',
+          width: 120,
+          readonly: true,
+          basic: true,
+          search: { show: true },
+          addForm: {
+            disabled: false,
+            show: true,
+            rules: [{ required: true, message: '请选择角色', trigger: 'blur' }]
+          },
+          column: {
+            formatter: ({ row }) => {
+              return row.username
+            }
+          },
+        },
+        name: {
+          title: '姓名',
+          type: 'text',
+          basic: true,
+          addForm: {
+            rules: [{ required: true, message: '请输入姓名', trigger: 'blur' }]
+          }
+        },
+        role: {
+          title: '角色',
+          type: 'dict-select',
+          width: 120,
+          basic: true,
+          dict: dict({
+            data: [
+              { value: 'admin', label: '管理员' },
+              { value: 'user', label: '普通用户' },
+            ]
+          }),
+          addForm: {
+            rules: [{ required: true, message: '请选择角色', trigger: 'blur' }]
+          },
+          form: {
+            value: 'user'
+          }
+        },
+        password: {
+          title: '密码',
+          type: 'text',
+          readonly: true,
+          hidden: true,
+          basic: true,
+          addForm: {
+            disabled: false,
+            show: true,
+          },
+          form: {
+            helper: '留空默认为123456',
+          }
+        },
+        confirmPassword: {
+          title: '确认密码',
+          type: 'text',
+          readonly: true,
+          hidden: true,
+          basic: true,
+          addForm: {
+            disabled: false,
+            show: true,
+            rules: [
+              { validator: validatePass2, trigger: 'blur' }
+            ]
+          }
+        },
+        // canRegister: {
+        //   title: '激活状态',
+        //   type: 'dict-select',
+        //   width: 120,
+        //   basic: true,
+        //   readonly: true,
+        //   dict: dict({
+        //     data: [
+        //       { value: false, label: '已激活', color: 'success' },
+        //       { value: true, label: '未激活', color: 'info' }
+        //     ]
+        //   }),
+        // },
+        loginSource: {
+          title: '登录来源',
+          type: 'dict-select',
+          basic: true,
+          readonly: true,
+          width: 120,
+          dict: dict({
+            data: [
+              { value: 'web', label: '网页端' },
+              { value: 'miniapp', label: '小程序' },
+            ]
+          })
+        },
+        loginIP: {
+          title: '登录IP',
+          type: 'text',
+          basic: true,
+          readonly: true,
+          width: 120
+        },
+        loginDate: {
+          title: '登录时间',
+          type: 'datetime',
+          readonly: true,
+          basic: true
+        },
+        status: {
+          title: '状态',
+          type: 'dict-select',
+          width: 80,
+          basic: true,
+          dict: accountStatusDict,
+          form: {
+            value: 'active'
+          }
+        },
+        createdAt: {
+          title: '注册时间',
+          type: 'datetime',
+          width: 140,
+          readonly: true,
+          basic: true,
+          column: {
+            show: true,
+          }
+        },
+        updatedBy: {
+          column: {
+            show: true
+          }
+        },
+        updatedAt: {
+          type: 'datetime',
+          width: 140,
+          column: {
+            show: true
+          }
+        }
+      }
+    }
+  }
+}
