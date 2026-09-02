@@ -31,6 +31,7 @@ jbskeleton/
 # 后端（在 koa-server/ 下）
 yarn install
 yarn dev                                        # nodemon 热重载，默认 16000
+yarn smoke                                      # 冒烟测试：临时端口+临时库跑一遍核心链路，自动清理
 yarn add-model --name=order --title=订单 --desc=订单管理   # 生成模块骨架
 
 # 前端（在 jb-admin/ 下）
@@ -40,8 +41,9 @@ yarn build                                      # 产物在 dist/
 node code_generator.js name=order p=business     # 生成页面骨架（参数不带 --）
 ```
 
-**不要自己长跑 `yarn dev`。** 用户通常已经开着服务；需要验证时问用户，或用一次性的
-`node -e` / `curl` 校验。要跑也必须放后台并及时结束。
+**不要自己长跑 `yarn dev`。** 用户通常已经开着服务。要验证后端改动就用 `yarn smoke`：
+它在临时端口和临时库上把服务跑起来，跑完自己退出并删库，不会干扰用户正在跑的进程。
+前端改动用 `yarn type-check` / `yarn build` 验证。
 
 ## 每次动手前后
 
@@ -59,8 +61,8 @@ node code_generator.js name=order p=business     # 生成页面骨架（参数�
 - **路由注册**：后端不写路由表。`src/package/<模块名>/controller/index.js` 导出的
   `'中文动作名@METHOD /path': handler` 会被自动挂到 `/<模块名>` 前缀下；`home` 模块无前缀。
 - **删除方法名是 `DEL` 不是 `DELETE`**（框架取 key 前 4 个字符当 method）。
-- **前端没有开自动导入**：`vite.config.ts` 并未注册 unplugin，根目录的 `auto-imports.d.ts`、
-  `components.d.ts` 是历史残留。所有 `ref`、`onMounted`、组件都要显式 `import`。
+- **前端不开自动导入**：`vite.config.ts` 没有注册 unplugin，这是有意保持的约定。
+  所有 `ref`、`onMounted`、组件都要显式 `import`。
 - 前端路径别名 `@` → `jb-admin/src`。
 - 后端默认库 `mongodb://127.0.0.1:27017/jbskeleton`，端口 16000；前端 5173。
   **每个项目必须换独立库名。**
@@ -68,5 +70,8 @@ node code_generator.js name=order p=business     # 生成页面骨架（参数�
 
 ## 已知的坑
 
-`docs/known-issues.md` 里列了 11 条脚手架自带的问题（含一个 JWT 签名未校验的安全问题）。
-碰到相关模块前先看一眼，别把坑当成自己写错了。
+`docs/known-issues.md` 分两部分：**已修复**（18 条，说明这些代码为什么长这样）和
+**仍然存在**（8 条）。碰到相关模块前先看一眼，别把坑当成自己写错了。
+
+两个和以前不一样的地方：`JWT_SECRET` 现在是必填项，没配服务起不来；token 会验签，
+旧 token 一律失效。

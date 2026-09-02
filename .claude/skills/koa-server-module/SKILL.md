@@ -164,8 +164,9 @@ ctx.error(400, '库存不足');      // -> { data: null, code: 400, message: '�
 - **HTTP 状态码始终是 200**，业务状态在 body 的 `code` 里。前端拦截器认的是这个 `code`。
 - controller 里 `throw new Error('xxx')` 会被 app.js 的兜底中间件转成 `ctx.error(400, 'xxx')`。
 - 401 / 403 由鉴权中间件直接写 `ctx.body`（注意它们用的字段是 `msg` 不是 `message`）。
-- `baseController` 里的 try/catch 会把真实错误吞掉、只回一句 `Invalid entity`。
-  调不通的时候去看 `koa-server/logs/` 或终端输出，别对着返回值猜。
+- `baseController` 的 catch 在**非生产环境**会把真实错误信息回给调用方
+  （生产环境仍然只回 `Invalid entity` 之类的通用文案）。完整堆栈在 `koa-server/logs/`
+  和 `yarn dev` 的终端输出里。
 
 ## 6. 现成的能力，别重复造
 

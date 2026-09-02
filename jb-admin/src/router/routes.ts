@@ -24,24 +24,9 @@ export const systemRoutes = [
     },
     component: async () => await import('@/views/sys/user/UserList.vue')
   },
-  {
-    path: '/system/roles',
-    name: 'SystemRoles',
-    meta: {
-      title: '角色管理',
-      cache: true
-    }
-    // component: async () => await import('@/views/sys/role/RoleList.vue')
-  },
-  {
-    path: '/system/permissions',
-    name: 'SystemPermissions',
-    meta: {
-      title: '权限管理',
-      cache: true
-    }
-    // component: async () => await import('@/views/sys/permission/PermissionList.vue')
-  },
+  // 角色管理 / 权限管理 / 系统设置三个页面尚未实现。
+  // 之前这里留着没有 component 的路由 + 菜单项，点进去是空白页，先摘掉；
+  // 要补页面时按 .claude/skills/jb-admin-page 的流程加回来（后端 /role、/api、/right 已就绪）。
   {
     path: '/system/dictionary',
     name: 'SystemDictionary',
@@ -59,15 +44,6 @@ export const systemRoutes = [
       cache: true
     },
     component: async () => await import('@/views/sys/log/LogList.vue')
-  },
-  {
-    path: '/system/settings',
-    name: 'SystemSettings',
-    meta: {
-      title: '系统设置',
-      cache: true
-    }
-    // component: async () => await import('@/views/sys/setting/SettingList.vue')
   }
 ]
 

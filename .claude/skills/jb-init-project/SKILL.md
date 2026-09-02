@@ -22,7 +22,7 @@ robocopy D:\code\josley\jbskeleton D:\code\<新项目名> /E /XD node_modules di
 ```bash
 MONGO_URL=mongodb://127.0.0.1:27017/<新项目名>   # 必须独立库名，不要和别的项目共用
 PORT=16000
-JWT_SECRET=<随机长串>                            # 必改，默认值是公开的
+JWT_SECRET=<随机长串>                            # 必填，没配服务启动会直接报错退出
 ```
 
 生产环境把 `.env.example` 复制成 `.env` 再填。
@@ -73,21 +73,20 @@ Node 20+，用 yarn。装得慢就 `yarn config set registry https://registry.np
 |---|---|
 | `src/views/example/` + `src/router/example.ts` + 菜单里的「功能示例」 | 删 |
 | `src/views/task/` | 上个项目的示例列表页，删 |
-| `src/views/sys/role/` `src/views/sys/setting/` | 空目录（对应路由在 `routes.ts` 里是注释掉的），要么补页面要么删 |
-| `src/components/icons/` `src/components/__tests__/` | Vue 模板残留，`HelloWorld.spec.ts` 引用的组件已经不存在，删 |
-| `auto-imports.d.ts` `components.d.ts` | 自动导入没启用，这两个是过期声明，删（删完检查 `tsconfig` 没引用它们） |
 | `src/dict/index.ts` 里的 `taskStatusDict` `taskTypeDict` `financeStatusDict` | 换成本项目的枚举 |
 | `src/stores/common.ts` 的 `newTaskType` | 删 |
-| `src/stores/counter.ts` | Vue 模板示例，删 |
 | `src/assets/alcha.png` | 换成本项目 logo |
+| `src/libs/externalApi.ts` | 只被「在线表格」的 API 选项功能用到，不用 JbExcel 就可以连组件一起删 |
 
 删之前先 `grep` 一遍引用，别删出编译错误。
 
-## 5. 改掉两处硬编码
+## 5. 定角色和初始账号
 
-1. **登录角色白名单**：`koa-server/src/package/home/controller/index.js` 里
-   `['admin','sale','vendor','stock','viewer']`。它和 `Account` 模型的 enum
-   `['admin','user']` 对不上，`role: 'user'` 的账号会登不进去。改成本项目的角色集合。
+1. **角色集合**：默认是 `admin` / `user`，定义在两个必须同步改的地方 ——
+   `koa-server/src/package/account/model/index.js` 里 `role` 字段的 enum，
+   和 `koa-server/src/package/home/controller/index.js` 顶部的 `LOGIN_ALLOWED_ROLES`。
+   两边对不上就会出现「账号角色错误」登不进去。
+   角色的接口权限在 `Role` 表的 `permission` 字段（`read`/`create`/`update`/`delete`）。
 2. **默认管理员密码**：首次启动自动建 `admin` / `Sharing2@`（`util/initDbData.js`）。
    登录后立刻改密码；对外项目直接改这个初始值。
 

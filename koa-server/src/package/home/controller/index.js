@@ -26,6 +26,10 @@ function getIp(ctx) {
   return ip;
 }
 
+// 允许登录后台的角色。必须和 src/package/account/model 里 role 字段的 enum 保持一致，
+// 新项目按自己的角色体系改这里（以及 Account 模型的 enum）。
+const LOGIN_ALLOWED_ROLES = ['admin', 'user'];
+
 const SIMPLE_PWD = [
   'password',
   '123456',
@@ -62,7 +66,7 @@ const SIMPLE_PWD = [
  * @apiSuccess {String} role Role
  * @apiSuccess {String} token Token
  * @apiSuccess {Date} loginDate Last login date
- * @apiSuccess {String} loginIP Last login ip
+ * @apiSuccess {String} loginIp Last login ip
  *
  * @apiError (Error 400) {String} message Error message
  */
@@ -91,7 +95,7 @@ async function login(ctx, next) {
       ctx.error(400, '账号已停用');
       return;
     }
-    if (['admin', 'sale', 'vendor', 'stock', 'viewer'].indexOf(account.role) === -1) {
+    if (LOGIN_ALLOWED_ROLES.indexOf(account.role) === -1) {
       ctx.error(400, '账号角色错误');
       return;
     }
@@ -108,9 +112,8 @@ async function login(ctx, next) {
     const ip = getIp(ctx);
     const obj = await Account.findByIdAndUpdate(account._id, {
       loginDate: new Date(),
-      loginIP: ip,
+      loginIp: ip,
       loginSource: 'web',
-      canRegister: false,
     }, { new: true });
     // store token on redis
     if (ctx.state.redis) {

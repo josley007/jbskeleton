@@ -13,6 +13,7 @@
     "format": "prettier --write src/"
   },
   "dependencies": {
+    "@element-plus/icons-vue": "^2.3.1",
     "@fast-crud/fast-crud": "^1.19.2",
     "@fast-crud/fast-extends": "^1.19.2",
     "@fast-crud/ui-element": "^1.19.2",
@@ -27,8 +28,6 @@
     "lodash": "^4.17.21",
     "lowdb": "^6.1.1",
     "pinia": "^2.1.7",
-    "unplugin-auto-import": "^0.17.1",
-    "unplugin-vue-components": "^0.25.2",
     "v-calendar": "^3.1.2",
     "vite-plugin-html": "^3.2.0",
     "vue": "^3.3.4",

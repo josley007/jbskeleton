@@ -29,16 +29,6 @@ export const menu: Array<MenuItem> = [
         icon: 'User',
       },
       {
-        title: '角色管理',
-        url: '/system/roles',
-        icon: 'UserFilled',
-      },
-      {
-        title: '权限管理',
-        url: '/system/permissions',
-        icon: 'Key',
-      },
-      {
         title: '字典管理',
         url: '/system/dictionary',
         icon: 'Notebook',
@@ -47,11 +37,6 @@ export const menu: Array<MenuItem> = [
         title: '系统日志',
         url: '/system/logs',
         icon: 'Document',
-      },
-      {
-        title: '系统设置',
-        url: '/system/settings',
-        icon: 'Tools',
       },
     ],
   },

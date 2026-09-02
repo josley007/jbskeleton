@@ -65,11 +65,13 @@ cd ../koa-server && yarn start         # pm2 启动，读 .env
 
 | 现象 | 处理 |
 |---|---|
+| 启动报 `JWT_SECRET 未配置` | `.env` / `.env.development` 里必须有 `JWT_SECRET`，随便填个随机长串 |
 | `Mongoose connection error` | MongoDB 没起，或 `MONGO_URL` 写错 |
 | 前端请求全 404 | `VITE_APP_BASE_API` 的端口和后端 `PORT` 不一致 |
-| 登录提示「账号角色错误」 | 见 `known-issues.md` 第 2 条，登录角色白名单 |
+| 登录提示「账号角色错误」 | 账号的 `role` 不在 `LOGIN_ALLOWED_ROLES` 里，见 `jb-auth-permission` skill 第 5 节 |
+| 登录后马上又跳回登录页 | `JWT_SECRET` 改过，旧 token 全部失效，重新登录即可 |
 | 登录提示「密码过于简单」 | 弱口令黑名单，换个密码 |
-| 接口 400 但看不出原因 | `baseController` 吞了错误，去看 `koa-server/logs/` 或终端 |
+| 接口 400 | 开发环境的 message 就是真实错误；完整堆栈在 `koa-server/logs/` 或终端 |
 | 页面白屏、控制台报 `ref is not defined` | 本项目没启用自动导入，补 `import { ref } from 'vue'` |
 | 端口被占用 | `netstat -ano \| findstr :16000`（Win）/ `lsof -i :16000` |
 | 依赖装不上 | `yarn config set registry https://registry.npmmirror.com/` 后重试 |

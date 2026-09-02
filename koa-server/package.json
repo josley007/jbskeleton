@@ -9,7 +9,8 @@
     "dev": "cross-env NODE_ENV=development nodemon ./app.js -i wechat-info.json",
     "start": "cross-env NODE_ENV=production pm2 start ./app.js --name koa2-starter -i 1",
     "add-model": "node ./util/addModel.js",
-    "build:docker": "node ./build-docker.js"
+    "build:docker": "node ./build-docker.js",
+    "smoke": "cross-env NODE_ENV=development node ./util/smokeTest.js"
   },
   "dependencies": {
     "@azure/storage-blob": "^12.27.0",

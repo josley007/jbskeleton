@@ -13,18 +13,17 @@ logger → 错误兜底 → ctx.state → i18n → 静态 → response(ctx.succe
 ```
 
 ### auth-decode
-从 `Authorization: Bearer <token>` 解出 payload，挂到 `ctx.decoded` 和 `ctx.user`。
-payload 里有 `{ username, name, _id, role, exp }`。
+从 `Authorization: Bearer <token>` 里**验签**并解出 payload（`jwt.verify`），挂到
+`ctx.decoded` 和 `ctx.user`。payload 里有 `{ username, name, _id, role, exp }`。
+签名不对或已过期时 `ctx.user` 是空对象，交给下一层拒掉。
 另外把 `.env` 的 `ADMINS`（逗号分隔的用户名）命中者标成 `ctx.user.isAdmin = true`。
-
-> ⚠️ 这里用的是 `jwt.decode` 而不是 `jwt.verify`，**不校验签名**。见第 6 节。
 
 ### token-validate
 **没带 `Authorization` 头就直接放行**（交给下一层判断），带了则校验：
-`exp` 未过期 → 账号还存在 → `status !== 'inactive'`，任一不满足回 `{ code: 401 }`。
+`exp` 未过期 → 账号还存在 → `status !== 'inactive'`，任一不满足回 401。
 
-（这个文件里还有一段基于 Redis / `Token` 表的单点登录校验，但被一个 `if (true)` 挡在前面，
-目前是死代码。想启用单点登录得先改这个分支。）
+`.env` 里设 `SINGLE_SESSION=true` 会再加一层单点登录校验：配了 Redis 就比对
+`__user_token__<id>`，没配则查 `Token` 表，只有最近一次登录签发的 token 有效。默认关闭。
 
 ### permissions-filter
 按 `Api` 表决定放不放行：
@@ -63,10 +62,13 @@ payload 里有 `{ username, name, _id, role, exp }`。
 
 ### 让一个接口只对部分人开放
 
-把 `Api.auth` 改成 `1`，再给相应用户建 `Right` 记录（`{ api: apiId, user: accountId }`）。
-**注意**：代码里还有一条「角色自带权限」的分支（`decoded.role.permission` 包含
-read/create/update/delete 就放行），但当前 token 里的 `role` 是字符串不是对象，这条走不通，
-`auth: 1` 实际上**只认 `Right` 表**。
+把 `Api.auth` 改成 `1`，此时两条路都能放行：
+
+- **按人授权**：给用户建 `Right` 记录（`{ api: apiId, user: accountId }`）
+- **按角色授权**：让用户角色的 `Role.permission` 里含对应动作 ——
+  `read` / `create` / `update` / `delete` 分别对应 `GET` / `POST` / `PUT` / `DEL`
+
+角色权限是按 token 里的角色名实时查 `Role` 表的，改完 `Role.permission` 立刻生效，无需重新登录。
 
 ### 数据级隔离（每个人只看自己的数据）
 
@@ -98,40 +100,22 @@ async function getAll(ctx) {
 - 密码有弱口令黑名单，改密码要求 ≥ 6 位。
 - 登录成功写 `Token` 表（30 天）并清掉该用户旧记录；配了 Redis 也会写一份。
 
-## 5. ⚠️ 登录角色白名单
+## 5. 登录角色白名单
 
-`login` 里硬编码了一条：
-
-```js
-if (['admin', 'sale', 'vendor', 'stock', 'viewer'].indexOf(account.role) === -1) {
-  ctx.error(400, '账号角色错误');
-}
-```
-
-而 `Account.role` 的 enum 是 `['admin', 'user']`。两者只在 `admin` 上有交集——
-**`role: 'user'` 的账号登不进后台**。新项目务必把这两处改成自己的角色集合，
-或者直接删掉这个白名单判断。这是老项目留下的残留，不是设计。
-
-## 6. ⚠️ 安全提醒：JWT 未验签
-
-`util/jwt.js` 的 `decodeToken` 用的是 `jwt.decode(token, secret)`。
-jsonwebtoken 的 `decode` **只解码、不校验签名**，`secret` 参数会被忽略。
-配合 `token-validate` 只检查「exp 未过期 + 账号存在」，意味着任何人都能自己造一个
-payload 合法的 token 冒充用户。
-
-对外网项目，改成验签：
+`src/package/home/controller/index.js` 顶部：
 
 ```js
-function decodeToken(token) {
-  if (!token) return null;
-  try {
-    return jwt.verify(token, secret);   // 签名不对会抛
-  } catch (e) {
-    return null;
-  }
-}
+// 必须和 Account 模型 role 字段的 enum 保持一致
+const LOGIN_ALLOWED_ROLES = ['admin', 'user'];
 ```
 
-改完要顺带确认 `auth-decode` 对 `null` 的处理（它已经写了 `|| {}`，是安全的），
-并把 `JWT_SECRET` 换成随机长串——`util/jwt.js` 里还有一个硬编码的默认密钥兜底，
-`.env` 没配就会用它。
+只有列在这里的角色能登录后台。**新项目加角色时，这里和 `Account` 模型的 enum 要一起改**，
+两边对不上会出现「账号角色错误」——这个报错基本都是这个原因。
+
+## 6. JWT 配置
+
+- `JWT_SECRET` 是**必填项**，没配的话服务启动直接抛错退出（以前有个硬编码的默认密钥兜底，
+  等于公开的签名密钥，已经去掉了）。每个项目用不同的随机长串。
+- `decodeToken` 用的是 `jwt.verify`，签名不对、过期、格式错都返回 `null`，不会抛到调用方。
+- token 有效期 30 天，在 `util/jwt.js` 的 `genToken` 里改。
+- **换了 `JWT_SECRET` 就等于让所有已签发的 token 失效**，用户需要重新登录。

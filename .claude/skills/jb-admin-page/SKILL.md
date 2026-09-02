@@ -11,8 +11,9 @@ description: 在 jbskeleton 的 jb-admin 后台新增或修改页面时使用—
 ## 0. 三件事先记住
 
 1. **没有自动导入**。`vite.config.ts` 里并没有注册 `unplugin-auto-import` / `unplugin-vue-components`，
-   根目录的 `auto-imports.d.ts`、`components.d.ts` 是历史残留。`ref`、`computed`、`onMounted`、
-   `ElMessage` 全都要显式 import。（Element Plus 组件本身是 `app.use(ElementPlus)` 全局注册的，可以直接用标签。）
+   这是有意保持的约定。`ref`、`computed`、`onMounted`、`ElMessage` 全都要显式 import。
+   （Element Plus 组件本身是 `app.use(ElementPlus)` 全局注册的，可以直接用标签；
+   图标来自 `@element-plus/icons-vue`，也要显式 import。）
 2. **`@` 指向 `jb-admin/src`**。
 3. **接口返回的就是业务数据**。`@/plugin/request` 的拦截器在 `code === 200` 时直接返回 `res.data`，
    非 200 会弹 ElMessage 并 reject。所以 `const list = await basePage('order', q)` 拿到的

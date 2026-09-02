@@ -60,14 +60,20 @@ yarn add-model --name=order --title=订单 --desc=订单管理
    注意具体路径写在 `'GET /:id'` 之前，删除用 `DEL`。
 3. 需要数据隔离，在 `getAll` 里用 `baseGetAll(ctx, Model, extendQuery)` 加条件。
 
-后端做完，**先确认接口通了再写前端**。不要为此长跑 `yarn dev`——
-如果用户已经开着服务，用一次性请求验证：
+后端做完，**先确认接口通了再写前端**。不要为此长跑 `yarn dev`，用现成的冒烟测试：
+
+```bash
+cd koa-server && yarn smoke
+```
+
+它会在临时端口 + 临时库上把服务完整跑一遍（登录、鉴权、分页、增删改），跑完自动退出并删库，
+不会干扰用户已经开着的 dev 服务。需要验证你新加的接口，就往 `util/smokeTest.js` 里加一条 check。
+
+用户已经开着服务时，也可以直接打一次性请求：
 
 ```bash
 curl -s "http://localhost:16000/order?pageSize=1" -H "Authorization: Bearer <token>"
 ```
-
-服务没开就问用户，或者只做静态检查（字段名、路径拼写、model 导出）。
 
 ## 第 3 步：前端页面
 

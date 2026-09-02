@@ -38,8 +38,8 @@ src/views/business/order/
 
 ## 三个必须记住的点
 
-- **没有启用自动导入**：`vite.config.ts` 并未注册 unplugin，根目录的 `auto-imports.d.ts`、
-  `components.d.ts` 是过期残留。`ref`、`onMounted`、`ElMessage` 都要显式 import。
+- **不启用自动导入**：`vite.config.ts` 没有注册 unplugin，这是有意保持的约定。
+  `ref`、`onMounted`、`ElMessage` 都要显式 import。
 - **接口返回的就是业务数据**：axios 拦截器在 `code === 200` 时直接返回 `res.data`，
   非 200 会弹提示并 reject，调用处只写成功分支。
 - **fast-crud 的公共配置在 `src/main.ts`**：分页参数映射、公共列、

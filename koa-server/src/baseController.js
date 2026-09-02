@@ -6,6 +6,13 @@ const searchQueryFormat = require('../util/searchQueryFormat');
 const pageHelper = require('../util/pageHelper');
 const log = require('../util/log');
 
+// 开发环境把真实错误回给调用方，生产环境只回通用文案。
+// 之前所有 catch 都只回一句 Invalid entity，接口 400 时完全看不出原因。
+function failMessage(error, fallback) {
+  if (process.env.NODE_ENV === 'production') return fallback;
+  return (error && error.message) || fallback;
+}
+
 function getModelFromUrl(ctx) {
   const fileName = ctx.url.split('?')[0].split('/')[1];
   const model = require(`${__dirname}/package/${fileName}/model`);
@@ -60,7 +67,6 @@ module.exports = {
         ...query,
         ...extendQuery,
       };
-      console.log('query', query);
       const pageBean = await pageHelper(
         Model,
         query,
@@ -75,7 +81,7 @@ module.exports = {
       ctx.success(pageBean);
     } catch (error) {
       log.error(error);
-      ctx.error(400, 'Invalid entity');
+      ctx.error(400, failMessage(error, 'Invalid entity'));
     }
   },
 
@@ -91,7 +97,7 @@ module.exports = {
       ctx.success(record);
     } catch (error) {
       log.error(error);
-      ctx.error(400, 'Invalid id');
+      ctx.error(400, failMessage(error, 'Invalid id'));
     }
   },
 
@@ -127,10 +133,10 @@ module.exports = {
       }
     } catch (error) {
       log.error(error);
-      if (error.message.indexOf('duplicate key error')) {
+      if (error.message && error.message.indexOf('duplicate key error') > -1) {
         ctx.error(400, '无法插入重复数据');
       } else {
-        ctx.error(400, 'Invalid entity');
+        ctx.error(400, failMessage(error, 'Invalid entity'));
       }
     }
   },
@@ -139,19 +145,18 @@ module.exports = {
       Model = Model || getModelFromUrl(ctx);
       const { body } = ctx.request;
       if (body instanceof Array) {
-        body.forEach((row) => {
-          Model.findByIdAndUpdate(
-            row._id,
-            {
-              ...row,
-              updatedBy: ctx.user._id ? ctx.user._id : null,
-              updatedAt: Date.now(),
-            },
-            {
-              new: true,
-            },
-          ).exec();
-        });
+        // 这里原本是 forEach 里发请求不 await，响应会早于写入完成
+        await Promise.all(body.map((row) => Model.findByIdAndUpdate(
+          row._id,
+          {
+            ...row,
+            updatedBy: ctx.user._id ? ctx.user._id : null,
+            updatedAt: Date.now(),
+          },
+          {
+            new: true,
+          },
+        ).exec()));
         ctx.success(body.length);
       } else {
         const record = await Model.findByIdAndUpdate(
@@ -169,28 +174,22 @@ module.exports = {
       }
     } catch (error) {
       log.error(error);
-      ctx.error(400, 'Invalid entity');
+      ctx.error(400, failMessage(error, 'Invalid entity'));
     }
   },
   async baseMultiUpdate(ctx, Model, next) {
     try {
       Model = Model || getModelFromUrl(ctx);
       const data = ctx.request.body;
-      data.forEach((row) => {
-        Model.updateMany(
-          row._id,
-          {
-            ...row,
-          },
-          {
-            new: true,
-          },
-        ).exec();
-      });
+      // 原本第一个参数直接传了 row._id，updateMany 的过滤条件必须是对象；且漏了 await
+      await Promise.all(data.map((row) => Model.updateMany(
+        { _id: row._id },
+        { ...row },
+      ).exec()));
       ctx.success(data.length);
     } catch (error) {
       log.error(error);
-      ctx.error(400, 'Invalid entity');
+      ctx.error(400, failMessage(error, 'Invalid entity'));
     }
   },
 
@@ -220,17 +219,18 @@ module.exports = {
           }, ctx.user._id);
           ctx.success(record);
         } else {
-          const record = await Model.remove({
+          const record = await Model.deleteMany({
             _id: id,
           });
           ctx.success(record);
         }
       } catch (error) {
-        ctx.error(400, 'Invalid id');
+        log.error(error);
+        ctx.error(400, failMessage(error, 'Invalid id'));
       }
     } catch (error) {
       log.error(error);
-      ctx.error(400, 'Invalid id');
+      ctx.error(400, failMessage(error, 'Invalid id'));
     }
   },
 };

@@ -71,11 +71,11 @@ Claude Code 会按任务自动加载对应 skill。别的工具（Cursor、Codex
 
 ## 上线前必做
 
-1. 改 `JWT_SECRET`，并把 `util/jwt.js` 的 `jwt.decode` 换成 `jwt.verify`
-   （见 [known-issues.md](docs/known-issues.md) 第 1 条）
+1. 在 `.env` 里配一个随机的 `JWT_SECRET`（**必填，没配服务起不来**）
 2. 改默认管理员密码
 3. 每个项目用**独立的数据库名**
 4. 按 `jb-init-project` 清掉示例代码
+5. 过一遍 [known-issues.md](docs/known-issues.md) 的「仍然存在」部分
 
 ---
 
