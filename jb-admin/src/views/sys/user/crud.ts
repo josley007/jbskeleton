@@ -2,7 +2,7 @@ import { type CreateCrudOptionsProps, type CreateCrudOptionsRet, dict } from '@f
 import type { UserPageQuery } from '@fast-crud/fast-crud'
 import { baseAdd, baseDel, baseEdit, basePage } from '@/plugin/request/index'
 import request from '@/plugin/request/index'
-import { accountStatusDict } from '@/dict'
+import { accountStatusDict, roleDict } from '@/dict'
 import { ElMessageBox, ElMessage } from 'element-plus'
 
 const pageRequest = (query: UserPageQuery) => {
@@ -132,12 +132,7 @@ export default function ({ crudExpose, context }: CreateCrudOptionsProps): Creat
           type: 'dict-select',
           width: 120,
           basic: true,
-          dict: dict({
-            data: [
-              { value: 'admin', label: '管理员' },
-              { value: 'user', label: '普通用户' },
-            ]
-          }),
+          dict: roleDict,
           addForm: {
             rules: [{ required: true, message: '请选择角色', trigger: 'blur' }]
           },

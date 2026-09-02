@@ -48,8 +48,8 @@
     <!-- 修改密码对话框 -->
     <el-dialog v-model="pwdDialogVisible" title="修改密码" width="30%">
       <el-form :model="pwdForm" label-width="120px" :rules="pwdRules" ref="pwdFormRef">
-        <el-form-item label="账号" prop="username">
-          <el-input v-model="pwdForm.username" placeholder="请输入账号"></el-input>
+        <el-form-item label="账号">
+          <el-input v-model="pwdForm.username" readonly></el-input>
         </el-form-item>
         <el-form-item label="当前密码" prop="password">
           <el-input
@@ -164,7 +164,6 @@ const validateConfirmPassword = (rule: any, value: any, callback: any) => {
 }
 
 const pwdRules = {
-    username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
     password: [{ required: true, message: '请输入当前密码', trigger: 'blur' }],
     newPassword: [{ required: true, message: '请输入新密码', trigger: 'blur' }],
     confirmPassword: [
@@ -174,17 +173,24 @@ const pwdRules = {
 }
 
 function changeUserPwd() {
+    // 后端按 token 里的用户改密码，账号只作展示
+    pwdForm.value = {
+        username: userStore.userInfo?.username || userStore.username || '',
+        password: '',
+        newPassword: '',
+        confirmPassword: ''
+    }
     pwdDialogVisible.value = true
 }
 function submitChangePassword() {
     pwdFormRef.value.validate((valid: any) => {
         if (valid) {
+            // 之前调的是 /insResetPWD，后端根本没有这个接口，改密码必然失败
             request({
-                url: '/insResetPWD',
+                url: '/changePWD',
                 method: 'post',
                 data: {
-                    username: pwdForm.value.username,
-                    password: pwdForm.value.password,
+                    currentPassword: pwdForm.value.password,
                     newPassword: pwdForm.value.newPassword
                 }
             }).then(() => {

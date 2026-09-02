@@ -22,10 +22,11 @@ async function getAll(ctx) {
   const { search } = ctx.query;
   const pattern = {};
   if (search) {
+    // 字段要和 Account schema 对得上，否则永远搜不到（原来写的是 nickname / email）
     pattern.$or = [
       { username: { $regex: search, $options: 'i' } },
-      { nickname: { $regex: search, $options: 'i' } },
-      { email: { $regex: search, $options: 'i' } },
+      { name: { $regex: search, $options: 'i' } },
+      { phone: { $regex: search, $options: 'i' } },
     ];
   }
   await baseGetAll(ctx, Model, pattern);
@@ -59,30 +60,35 @@ async function getSelfInfo(ctx) {
   });
 }
 
-async function update(ctx) {
-  const {
-    nickname, avatar, gender, age, birthday,
-  } = ctx.request.body;
-  const { user } = ctx;
-  const { _id } = user;
-
-  const data = {
-    nickname,
-    avatar,
-    gender,
-    age,
-    birthday,
-  };
-
-  // remove empty fields
-  Object.keys(data).forEach((key) => {
-    if (data[key] === undefined || data[key].length <= 0) {
-      delete data[key];
-    }
+/**
+ * 更新「自己」的资料。
+ * 注意：这个逻辑原本挂在 `PUT /` 上，导致后台用户管理编辑别人时改的是管理员自己的记录，
+ * 现在拆到 `PUT /mine`，`PUT /` 交给管理员用。
+ */
+async function updateSelf(ctx) {
+  const { _id } = ctx.user;
+  const allowed = ['name', 'nickname', 'avatar', 'phone', 'gender', 'age', 'birthday'];
+  const data = {};
+  allowed.forEach((key) => {
+    const value = ctx.request.body[key];
+    if (value === undefined || value === null || value === '') return;
+    data[key] = value;
   });
-
+  if (!Object.keys(data).length) {
+    ctx.error(400, '没有需要更新的字段');
+    return;
+  }
   const result = await Model.findByIdAndUpdate(_id, data, { new: true });
   ctx.success(result);
+}
+
+/** 管理员更新任意账号 */
+async function update(ctx) {
+  intercepters.isAdmin(ctx);
+  // 密码只能走 /resetPwd 或 /changePWD，避免明文直接写进库
+  delete ctx.request.body.password;
+  delete ctx.request.body.confirmPassword;
+  return baseController.basePut(ctx, Model);
 }
 
 async function deleteById(ctx) {
@@ -96,8 +102,9 @@ module.exports = {
   description: '系统账号',
   // 实体接口 [[name]:[method] [path]]: [Function]
   'GET /': getAll,
-  'GET /mine': getSelfInfo,
+  '我的信息@GET /mine': getSelfInfo,
   'GET /:id': getById,
+  '更新我的信息@PUT /mine': updateSelf,
   'PUT /': update,
   'DEL /': deleteById,
 };

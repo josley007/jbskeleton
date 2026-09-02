@@ -61,10 +61,40 @@ async function getById(ctx) {
     .select('-form')
     .lean();
 
+  // 和其它模块保持一致：记录字段放在顶层，版本列表作为附加字段
   ctx.success({
-    data: currentForm,
+    ...currentForm.toObject(),
     versionList,
   });
+}
+
+/**
+ * @api {post} /form/preview 生成表单预览 PDF
+ * @apiName preview
+ * @apiGroup form
+ * @apiVersion 1.0.0
+ *
+ * @apiBody {Array}  tBody 表格内容
+ * @apiBody {String} [orientation] portrait | landscape | auto
+ * @apiSuccess {String} data 相对路径，形如 `tmp/xxx.pdf`，用 /public/<path> 访问
+ *
+ * 说明：service 里的 PDF 能力此前没有任何入口，前端「在线表格」的导出按钮
+ * 调的是不存在的 /doc/preview。这里补上端点，前端同步改为调用它。
+ * */
+async function preview(ctx) {
+  await intercepters.authentication(ctx);
+  const {
+    tBody = [], orientation = 'portrait', outline = false, data = {},
+  } = ctx.request.body;
+  if (!Array.isArray(tBody) || !tBody.length) {
+    ctx.error(400, 'tBody 不能为空');
+    return;
+  }
+  // pdfmake 有 46MB，只在真正要出 PDF 时才加载，不拖慢服务启动
+  // eslint-disable-next-line global-require
+  const formService = require('../service');
+  const filePath = await formService.makePreview(tBody, orientation, outline, data);
+  ctx.success(filePath);
 }
 
 /**
@@ -105,6 +135,9 @@ async function update(ctx) {
     title,
     fields,
     status,
+    // module 必须从 body 里解构出来。之前漏了，下面 `module || currentForm.module`
+    // 拿到的是 CommonJS 的 module 对象，存进文档会报 "cyclic dependency detected"
+    module: formModule,
   } = ctx.request.body;
 
   // 查找当前表单
@@ -125,7 +158,7 @@ async function update(ctx) {
     // 创建新记录
     const newForm = new Model({
       title: title || currentForm.title,
-      module: module || currentForm.module,
+      module: formModule || currentForm.module,
       status: status || currentForm.status,
       type: currentForm.type,
       fields,
@@ -269,12 +302,13 @@ async function del(ctx) {
 
 module.exports = {
   // 实体描述
-  name: 'form',
-  description: '',
+  name: '表单模板',
+  description: '动态表单模板与 PDF 导出',
   // 实体接口 [[name]:[method] [path]]: [Function]
   'GET /': getAll,
   'GET /:id': getById,
   'POST /': create,
+  '生成预览PDF@POST /preview': preview,
   'POST /:id/copy': copy,
   'PUT /': update,
   'DEL /': del,

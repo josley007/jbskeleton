@@ -39,6 +39,29 @@
 | 26 | **一条样式实际不生效**：`public.less` 里用了 Vue 2 的 `/deep/`，但这是全局样式没有 scoped 需要穿透，且会让 css 压缩器解析失败 | 去掉 `/deep/` |
 | 27 | **首屏包偏大**：`xlsx` / `exceljs` / `vue-json-pretty` 混在页面 chunk 里 | `manualChunks` 拆成独立的懒加载 chunk：`tableView` 1058KB → 116KB，`LogList` 22KB → 6KB |
 
+## 第三轮：逐接口巡检发现的（59 个接口全跑了一遍）
+
+| # | 问题 | 修法 |
+|---|---|---|
+| 28 | **后台改别人的账号，改的却是自己**：`PUT /account` 挂的是「更新当前登录人资料」的逻辑，而且只认 nickname/avatar 等 Account 里根本没有的字段 —— 用户管理里编辑用户等于什么都没做 | 拆成两个端点：`PUT /account/mine` 改自己，`PUT /account` 给管理员改任意账号（并禁止明文写 password） |
+| 29 | **顶部「修改密码」必然失败**：前端调的 `/insResetPWD` 后端不存在，字段名也对不上 | 改调 `/changePWD`，字段映射成 `currentPassword` / `newPassword`；账号框改为只读展示（后端按 token 改自己的密码） |
+| 30 | **通知铃铛整个是坏的**：`NotificationDrawer` 调的 4 个 `/notification*` 接口后端根本没有 | 新增 `notification` 模块（模型 + 列表 / 未读数 / 单条已读 / 全部已读 / 发送 / 删除），只能看自己的通知 |
+| 31 | **PDF 能力没有任何入口**：`form/service` 里的 `makePreview` / `makePDF` 没被任何 controller 引用，46MB 的 pdfmake 是死代码；前端「在线表格」导出按钮调的 `/doc/preview` 也不存在 | 新增 `POST /form/preview`（懒加载 pdfmake，不拖慢启动），前端改调它 |
+| 32 | **form 的三个接口一调就崩**：都在调 `intercepters.authentication`，而这个函数从来没有被定义过 | 在 `util/intercepters.js` 里补上，支持 `throwError` 和 `requireType` |
+| 33 | **`PUT /form` 新建版本必失败**：`module: module \|\| currentForm.module` 里的 `module` 没在解构列表里，指向的是 CommonJS 的 `module` 对象，存库时报 `cyclic dependency detected` | 从 body 里解构成 `formModule` |
+| 34 | **`GET /form/:id` 比别的模块多包一层**：返回 `{ data: { data, versionList } }` | 拉平成「记录字段在顶层 + versionList」，与其它模块一致 |
+| 35 | **单元格缺 `attributes` 时 PDF 生成直接崩**，报错还看不出是哪一格 | 解构给默认值 |
+| 36 | **权限不足返回 401**：`intercepters.isAdmin` / `isMine` 抛的是 401，前端会当成「登录过期」把人直接踢回登录页 | 改成 403 |
+| 37 | **`userByOwnOrAdminGetAll` 的降级分支永远走不到**：内部调 `isAdmin(ctx)` 用了会抛错的默认参数 | 传 `false` |
+| 38 | **账号搜索搜不到**：`account.getAll` 的 `$or` 用的是 schema 里不存在的 `nickname` / `email` | 换成 `username` / `name` / `phone` |
+| 39 | **fast-crud 公共列的人员下拉分页参数写错**：`/account?page=1`，后端认的是 `currentPage` | 改正 |
+| 40 | **示例页每次进入都 404**：`tableView` 请求不存在的 `/group` | 去掉该请求并注明原因 |
+| 41 | **`GalleryUpload.vue` 无人引用** | 删除 |
+| 42 | **非管理员一登录就弹错误提示**：`dictStore` 在后台静默拉 `/account`（管理员专属），失败会弹 ElMessage | `request` 增加 `silent` 选项，这类可选数据失败时静默降级 |
+| 43 | **用户表单里的角色是写死的**：`[admin, user]` 两项，「角色管理」里新建的角色在这里选不到 | 抽出 `roleDict`，实时从 `Role` 表取，value 用 `Role.name` |
+| 44 | **`miniapp-disable` 引用了不存在的模型**：`mp_user/model`、`order/model` 对应的目录是空的（原项目里就是空的），这份参考实现一旦启用就崩 | 删掉两个空目录，在文件头写明启用前要先自建这两个模块 |
+| 45 | **`right` / `token` / `api` 的几个文件开头有多余空行**，导致后端整体 `eslint` 跑不干净 | 清理；现在后端 `npx eslint src/ util/*.js` 是 0 error |
+
 ## 由此带来的两个行为变化
 
 - **`JWT_SECRET` 现在是必填**。没配的话服务启动就抛错退出（以前会静默使用一个公开的默认密钥）。
@@ -93,7 +116,20 @@
 管理员填写的解析器代码。信任级别 = 能进后台配表单的人。
 不要把不受信任来源的解析器代码存进库里。
 
-## 🟢 7. 入口 chunk 仍有 1.5MB
+## 🟡 7. 菜单不做权限过滤
+
+`src/menu/index.ts` 是静态数组，所有登录用户看到的菜单完全一样。
+非管理员点进「用户管理」会拿到 403 提示（不会再被踢回登录页，但菜单项还在）。
+要做的话：给菜单项加 `roles` 字段，在 `SideMenu` 里按 `useUserStore().userInfo.role` 过滤，
+按钮级权限同理。
+
+## 🟢 8. form 模块的字段大多没在 schema 里声明
+
+`fields` / `type` / `module` 这些字段 controller 在读写，但 `form/model` 里没有声明，
+靠 `strict: false` 存下来。后果是**这些字段不能作为查询条件**（`searchQueryFormat`
+只认 schema 里声明过的字段）。要按它们筛选就得先补声明。
+
+## 🟢 9. 入口 chunk 仍有 1.5MB
 
 拆包之后入口还是 1576KB（gzip 511KB），主要是 element-plus + fast-crud，
 它们在首屏布局里就要用到，拆出去也一样得下载。

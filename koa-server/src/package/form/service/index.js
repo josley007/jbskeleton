@@ -478,7 +478,9 @@ function generateDocContent(
       .map((row, rowIndex) => {
         // let isEmptyRow = true;
         const rowRet = row.map((cell, colIndex) => {
-          const { attributes, cols, rows } = cell;
+          // 缺 attributes 的单元格以前会直接抛
+          // "Cannot destructure property 'id' of 'attributes'"，看不出是哪一格
+          const { attributes = {}, cols, rows } = cell || {};
           const {
             id,
             text = '',

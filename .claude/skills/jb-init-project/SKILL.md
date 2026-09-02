@@ -60,7 +60,7 @@ Node 20+，用 yarn。装得慢就 `yarn config set registry https://registry.np
 
 | 路径 | 处理 |
 |---|---|
-| `src/package/miniapp-disable/` `mp_user-disable/` `order-disable/` | 已被 `-disable` 关闭；不做小程序/会员/订单就整个删 |
+| `src/package/miniapp-disable/` | 小程序登录 + 支付的参考实现，默认不注册。**启用前要先自己建 `mp_user` 和 `order` 模块**（它依赖的模型脚手架里没有）；不做小程序就整个删 |
 | `src/package/form/` | 动态表单 + PDF 导出。不用就删，**同时删 `util/pdfmake/`（约 98MB）** |
 | `src/openai/` | 不接 AI 就删 |
 | `src/localization/` | 不做多语言可以留着不管，开销很小 |

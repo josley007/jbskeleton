@@ -9,8 +9,16 @@ const {
 const fs = require('fs');
 const path = require('path');
 const getRawBody = require('raw-body');
-// 引入表对象
+/*
+ * ⚠️ 这是微信小程序登录 + 支付的**参考实现**，默认不注册（目录名以 -disable 结尾）。
+ *
+ * 它依赖 mp_user（小程序用户）和 order（订单）两个模块，而这两个模块的模型在本脚手架里
+ * 并不存在（只剩空目录，已删除）。要启用小程序能力，先按 koa-server-module skill
+ * 建好这两个模块，再把本目录改名去掉 -disable 后缀。
+ */
+// eslint-disable-next-line import/no-unresolved, import/extensions
 const MpUser = require('../../mp_user/model');
+// eslint-disable-next-line import/no-unresolved, import/extensions
 const Order = require('../../order/model');
 // 引入jwt
 const jwt = require('../../../../util/jwt');
@@ -68,16 +76,16 @@ function createPayment(order = {}) {
     // limit_pay: '',
     // openid: info.openId,
   }).then((result) => {
-    const requestData = Object.assign({
+    const requestData = {
       id: result.requestData.out_trade_no,
-    },
-    result.requestData);
-    const responseData = Object.assign({
+      ...result.requestData,
+    };
+    const responseData = {
       id: result.responseData.out_trade_no,
-    },
-    result.responseData);
+      ...result.responseData,
+    };
     return Promise.resolve(responseData);
-  }).then(data => wx.payment
+  }).then((data) => wx.payment
     .generateChooseWXPayInfo(data.prepay_id)
     .then((chooseWXPayData) => {
       log.info('WXpaydata data:', chooseWXPayData);
@@ -92,7 +100,6 @@ async function payOrder(ctx, next) {
   const order = ctx.request.body;
   const user = await MpUser.findById(order.user);
   order.openid = user.openid;
-  order.totalFee = order.totalFee;
   order.detail = JSON.stringify(order.detail);
   await createPayment(order).then((data) => {
     const newOrder = new Order({
@@ -239,7 +246,6 @@ async function paymentNotify(ctx, next) {
       });
     });
 }
-
 
 module.exports = {
   // 实体描述

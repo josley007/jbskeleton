@@ -35,6 +35,8 @@ koa-server/
 │   ├── middleware/           # response / logger / auth-decode / token-validate /
 │   │                         # permissions-filter / cacheQuery / arrayQueryFormat / mongoAutoId
 │   ├── package/<模块>/        # 业务模块：controller/ model/ service/
+│   │                         # 内置：home account role right api token dict log
+│   │                         #       file notification department form
 │   ├── jobs/                 # 导出 runOnStartup 的文件会在启动时自动执行
 │   ├── redis/                # 配了 REDIS_URL 才启用；shouldCachePath 白名单缓存 GET
 │   ├── openai/               # OpenAI / Azure OpenAI 封装

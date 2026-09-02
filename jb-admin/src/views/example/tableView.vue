@@ -555,8 +555,9 @@ function formatTime(t?: string | number | Date) {
 async function getPermissionGroups() {
   try {
     permissionGroupsLoading.value = true;
-    const res: any = await request({ url: "/group?pageSize=1000", method: "get" });
-    permissionGroups.value = res?.items || [];
+    // 「权限组」是上个项目的功能，本脚手架没有 group 模块，原来这里每次进页面都 404。
+    // 需要的话照 koa-server-module skill 建一个 group 模块，再把请求加回来。
+    permissionGroups.value = [];
   } catch (error) {
     console.error("Failed to load permission groups:", error);
     permissionGroups.value = [];

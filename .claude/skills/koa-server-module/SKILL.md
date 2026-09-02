@@ -47,7 +47,7 @@ module.exports = {
 - 路径 = `/<文件夹名>` + key 里 method 之后的部分。文件夹名 `home` 特殊，前缀为空
   （所以 `/login`、`/register` 挂在 `home` 模块下）。
 - 文件夹名以 **`-disable` 结尾的模块整个跳过不注册**。要临时关掉一个模块，重命名即可
-  （现成的 `miniapp-disable`、`mp_user-disable`、`order-disable` 就是这么关的）。
+  （现成的 `miniapp-disable` 就是这么关的）。
 - 每个 key 都会被登记进 `Api` 集合（权限体系靠它，见 `jb-auth-permission`）。
   **改了路径之后**，旧记录会在下次启动时被标记 `deprecated: true`（只标记不删除，
   这样原来配好的 `auth` 和 `Right` 授权在路径改回来时还能复用），并且不再参与鉴权。
@@ -179,9 +179,10 @@ ctx.error(400, '库存不足');      // -> { data: null, code: 400, message: '�
 | `src/package/account` | 系统账号 |
 | `src/package/role` `right` `api` | 角色 / 授权 / 接口清单，见 `jb-auth-permission` |
 | `src/package/dict` | 数据字典，前端 `dictByType('xxx')` 直接消费 |
+| `src/package/notification` | 站内通知，对应前端顶栏的通知抽屉 |
 | `src/package/log` | 请求日志，`src/middleware/logger.js` 自动落库 |
 | `src/package/file` | 上传，`POST /file`，`?type=local\|cos\|azure` |
-| `src/package/form` | 动态表单 + PDF 导出（依赖内联的 `util/pdfmake`） |
+| `src/package/form` | 动态表单；`POST /form/preview` 出 PDF（懒加载内联的 `util/pdfmake`） |
 | `src/jobs/` | 放定时/启动任务，导出 `runOnStartup` 会在启动时自动执行 |
 | `src/openai/` | OpenAI / Azure OpenAI 封装 |
 | `src/localization/` | i18n，按请求头 `locale` 切换，`ctx.i18n` |

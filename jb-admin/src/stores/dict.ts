@@ -19,10 +19,17 @@ export const useDictStore = defineStore("dict", () => {
     const accounts = ref<Account[]>([]);
 
     async function fetchAccounts() {
-        return request({url: '/account', params: { pageSize: 10000 }}).then((res: any) => {
-            accounts.value = res.items;
-            return res.items;
-        })
+        // /account 是管理员专属接口，非管理员登录时这里必然 403。
+        // 它只是「创建人 / 更新人」下拉的便利数据，失败就当没有，不要打扰用户。
+        return request({ url: '/account', params: { pageSize: 10000 }, silent: true })
+            .then((res: any) => {
+                accounts.value = res.items;
+                return res.items;
+            })
+            .catch(() => {
+                accounts.value = [];
+                return [];
+            });
     }
 
     async function fetchDictionary() {

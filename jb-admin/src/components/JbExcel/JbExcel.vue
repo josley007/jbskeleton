@@ -3530,7 +3530,8 @@ function converImgUrltoBase64(url) {
 function makePDF() {
   const loading = ElLoading.service({ lock: true, text: "Loading" });
   request({
-    url: "/doc/preview",
+    // 后端 PDF 生成挂在 form 模块（原来调的 /doc/preview 不存在）
+    url: "/form/preview",
     method: "post",
     data: { tBody: state.tBody, orientation: state.orientation },
   })

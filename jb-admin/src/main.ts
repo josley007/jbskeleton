@@ -95,7 +95,7 @@ const fastCrudOption: FsSetupOptions = {
             show: false
           },
           dict: dict({
-            url: '/account?page=1&pageSize=1000',
+            url: '/account?currentPage=1&pageSize=1000',
           }),
           readonly: true,
         },
@@ -110,7 +110,7 @@ const fastCrudOption: FsSetupOptions = {
             show: false
           },
           dict: dict({
-            url: '/account?page=1&pageSize=1000',
+            url: '/account?currentPage=1&pageSize=1000',
           }),
           readonly: true,
         },

@@ -19,6 +19,11 @@ export interface PageResp<T> extends Resp {
   isMore: number
 }
 
+/** 传 silent: true 时，请求失败不弹 ElMessage（用于后台静默拉取的可选数据） */
+export interface RequestConfig extends AxiosRequestConfig {
+  silent?: boolean
+}
+
 export interface PageQuery<R = Record<string, 1 | -1>> {
   currentPage?: number
   pageSize?: number
@@ -35,20 +40,20 @@ export interface Model {
 }
 
 // 记录和显示错误
-function errorLog(error: Error) {
+function errorLog(error: Error, silent = false) {
   // 打印到控制台
   if (process.env.NODE_ENV === 'development') {
     util.log.danger('>>>>>> Request Error >>>>>>')
     console.log(error)
   }
-  if (error.message) {
+  if (error.message && !silent) {
     ElMessage.error({ message: error.message, showClose: true })
   }
 }
 
-function errorCreate(message: string): void {
+function errorCreate(message: string, silent = false): void {
   const err = new Error(message)
-  errorLog(err)
+  errorLog(err, silent)
   throw err
 }
 
@@ -79,6 +84,7 @@ service.interceptors.response.use(
   (response) => {
     const res = response.data
     const { code } = res
+    const silent = !!(response.config as RequestConfig).silent
     switch (code) {
       case 200:
         return res.data
@@ -93,16 +99,16 @@ service.interceptors.response.use(
         errorCreate('未登录或登录已过期，请重新登录')
         break
       case 403:
-        errorCreate('您没有该操作权限')
+        errorCreate('您没有该操作权限', silent)
         break
       case 404:
-        errorCreate('请求的资源不存在')
+        errorCreate('请求的资源不存在', silent)
         break
       case 500:
-        errorCreate('请求错误')
+        errorCreate('请求错误', silent)
         break
       default:
-        errorCreate(res.message || 'Error')
+        errorCreate(res.message || 'Error', silent)
     }
   },
   (error) => {
@@ -152,12 +158,12 @@ service.interceptors.response.use(
           break
       }
     }
-    errorLog(error)
+    errorLog(error, !!(error.config as RequestConfig | undefined)?.silent)
     return Promise.reject(error)
   }
 )
 
-async function request(config: AxiosRequestConfig | string) {
+async function request(config: RequestConfig | string) {
   try {
     const res = await service.request(config as AxiosRequestConfig)
     return res as unknown as Resp;
