@@ -31,6 +31,20 @@ const schema = new Schema({
     default: '',
   },
   name: String,
+  // 以下几个字段 PUT /account/mine 一直在写，之前没声明，
+  // 靠 strict:false 存着 —— 后果是它们不能作为查询条件（searchQueryFormat 只认已声明字段）
+  nickname: String,
+  avatar: String,
+  gender: {
+    type: String,
+    enum: ['male', 'female', 'other', ''],
+    default: '',
+  },
+  age: Number,
+  birthday: Date,
+  email: String,
+  // GET /account/mine 每次访问都会刷新
+  lastActiveDate: Date,
   username: {
     type: String,
     unique: true,

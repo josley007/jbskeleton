@@ -150,6 +150,26 @@ async function main() {
   const pwdCheck = await GET(`/account/${testUser._id}`);
   check('PUT /account 不接受明文改密码', pwdCheck.data.password === undefined);
 
+  // 后台用户表单里没有手机号字段，只给账号也必须能建
+  j = await POST('/register', { username: `smoke_u${Date.now()}`, name: '只给账号', password: 'Test@2026z' });
+  check('POST /register 只给账号（不给手机号）也能建', j.code === 200, JSON.stringify(j));
+  j = await POST('/register', { name: '两个都不给' });
+  check('账号和手机号都不给时明确报错', j.code === 400 && /至少填一个/.test(j.message || ''), j.message);
+
+  // 补声明的字段要能作为查询条件（searchQueryFormat 只认 schema 里声明过的）
+  await PUT('/account', {
+    _id: testUser._id, nickname: '小烟', gender: 'male', age: 28, email: 'smoke@example.com',
+  });
+  j = await GET('/account?nickname=小烟');
+  check('新声明的 nickname 可作为查询条件', j.code === 200 && j.data.totalNum === 1, `total=${j.data.totalNum}`);
+  j = await GET('/account?age=28');
+  check('新声明的 age（数字）可作为查询条件', j.code === 200 && j.data.totalNum === 1, `total=${j.data.totalNum}`);
+  j = await GET('/account?gender=male');
+  check('新声明的 gender 可作为查询条件', j.code === 200 && j.data.totalNum >= 1, `total=${j.data.totalNum}`);
+
+  j = await GET('/account/mine');
+  check('GET /account/mine 刷新 lastActiveDate', !!j.data.lastActiveDate, `lastActiveDate=${j.data.lastActiveDate}`);
+
   // ============ 密码 ============
   group('密码 home');
   j = await POST('/login', { username: testPhone, password: testPwd }, { token: '' });
@@ -260,9 +280,16 @@ async function main() {
 
   // ============ 表单 + PDF ============
   group('表单 form / PDF');
-  j = await POST('/form', { title: '冒烟表单', form: { rows: 1 } });
+  j = await POST('/form', {
+    title: '冒烟表单', form: { rows: 1 }, type: 'checklist', module: 'smoke', desc: '冒烟用',
+  });
   const formId = j.data && j.data._id;
   check('POST /form 创建表单', j.code === 200 && !!formId, JSON.stringify(j).slice(0, 150));
+
+  j = await GET('/form?type=checklist');
+  check('新声明的 form.type 可作为查询条件', j.code === 200 && j.data.totalNum === 1, `total=${j.data.totalNum}`);
+  j = await GET('/form?module=smoke');
+  check('新声明的 form.module 可作为查询条件', j.code === 200 && j.data.totalNum === 1, `total=${j.data.totalNum}`);
 
   j = await GET('/form?pageSize=10');
   check('GET /form 列表', j.code === 200 && j.data.totalNum >= 1, `total=${j.data.totalNum}`);
@@ -347,6 +374,9 @@ async function main() {
   check('Api 表已登记路由且无孤儿记录', apis.length > 20 && orphans.length === 0, `共 ${apis.length} 条，deprecated ${orphans.length} 条`);
 
   const apiRec = apis.find((a) => a.path === '/dict' && a.method === 'GET');
+  check('Api 记录带上模块名与描述', !!apiRec.name && apiRec.actionName === '列表', `name=${apiRec.name} action=${apiRec.actionName}`);
+  j = await GET('/api?model=dict');
+  check('新声明的 Api.name 等字段可作为查询条件', j.code === 200 && j.data.totalNum >= 5, `total=${j.data.totalNum}`);
   j = await POST('/right', { api: apiRec._id, user: testUser._id, grantedBy: adminId });
   const rightId = j.data && j.data._id;
   check('POST /right 建授权记录', j.code === 200 && !!rightId, JSON.stringify(j).slice(0, 120));
@@ -354,6 +384,9 @@ async function main() {
 
   j = await GET('/token?pageSize=5');
   check('GET /token 登录写入了 token 记录', j.code === 200 && j.data.totalNum > 0, `total=${j.data.totalNum}`);
+  check('token 记录带 expiredAt（原来 schema 拼成了 expierdAt）', !!(j.data.items[0] && j.data.items[0].expiredAt), JSON.stringify(j.data.items[0] || {}).slice(0, 120));
+  j = await GET(`/token?expiredAt=${new Date().toISOString()}`);
+  check('expiredAt 声明为 Date 后可按时间筛选', j.code === 200 && j.data.totalNum > 0, `total=${j.data.totalNum}`);
 
   // ============ 文件上传 ============
   group('文件 file');

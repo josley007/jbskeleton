@@ -127,6 +127,19 @@ export default function ({ crudExpose, context }: CreateCrudOptionsProps): Creat
             rules: [{ required: true, message: '请输入姓名', trigger: 'blur' }]
           }
         },
+        phone: {
+          title: '手机号',
+          type: 'text',
+          width: 130,
+          basic: true,
+          search: { show: true },
+          form: {
+            rules: [
+              { pattern: /^1[3-9]\d{9}$/, message: '手机号格式不正确', trigger: 'blur' }
+            ],
+            helper: '不填账号时，手机号会被用作登录账号'
+          }
+        },
         role: {
           title: '角色',
           type: 'dict-select',
@@ -194,7 +207,7 @@ export default function ({ crudExpose, context }: CreateCrudOptionsProps): Creat
             ]
           })
         },
-        loginIP: {
+        loginIp: {
           title: '登录IP',
           type: 'text',
           basic: true,

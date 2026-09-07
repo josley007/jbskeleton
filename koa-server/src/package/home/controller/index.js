@@ -172,18 +172,18 @@ async function register(ctx, next) {
     username,
     password,
   } = ctx.request.body;
-  if (!phone) {
-    ctx.error(400, '手机号不能为空');
+  // 账号和手机号至少要有一个：原来硬性要求 phone，而后台用户管理的表单里
+  // 根本没有手机号字段，导致后台新建用户必然失败
+  if (!username && !phone) {
+    ctx.error(400, '账号和手机号至少填一个');
     return;
   }
   if (!username) username = phone;
-  let account = await Account.findOne({
-    $or: [{
-      username,
-    }, {
-      phone,
-    }],
-  });
+  // 注意不能直接写 $or: [{ username }, { phone }] —— phone 为 undefined 时
+  // 该条件会被 mongoose 清成 {}，等于匹配所有文档，永远报「用户已存在」
+  const duplicateConditions = [{ username }];
+  if (phone) duplicateConditions.push({ phone });
+  let account = await Account.findOne({ $or: duplicateConditions });
   if (account) {
     ctx.error(400, '用户已存在');
     return;

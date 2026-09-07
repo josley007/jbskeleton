@@ -7,8 +7,14 @@ const {
 const schema = new Schema({
   path: String,
   method: String,
+  // 所属模块名
   model: String,
+  // 动作名，来自 controller 里 '动作名@GET /xxx' 的前缀
   actionName: String,
+  // 模块的 name / description，来自 controller 导出对象里的同名字段。
+  // 这两个 recordMappingApi 一直在写，之前没声明
+  name: String,
+  description: String,
   role: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Role',

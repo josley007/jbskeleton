@@ -20,11 +20,18 @@ const schema = new Schema({
     required: true,
     default: 1,
   },
+  // 表单描述
+  desc: String,
+  // 业务分类 / 所属模块，创建和复制时都会带上，声明后才能作为查询条件
+  type: String,
+  module: String,
   form: { // 模板内容
     type: Object,
     default: {},
     select: false,
   },
+  // 字段定义（结构自定，属于大对象，不建议用它做查询条件）
+  fields: mongoose.Schema.Types.Mixed,
   isLatest: {
     type: Number,
     default: 1,

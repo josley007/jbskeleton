@@ -154,8 +154,14 @@ id 放哪都行：`PUT` / `DEL` 都会依次找 `body._id` → `body.id` → `:i
 - Boolean → `=== 'true'`
 - `createdAt` / `updatedAt` 传单个日期 → 自动扩成当天 00:00 ~ 次日 00:00
 
-**只有在 schema 里声明过的字段才会被当查询条件**。`strict: false` 存进去的动态字段搜不了——
-要能搜就得在 schema 里补声明。`config/dataMap.js` 的 `queryMap` 是保留字黑名单。
+**只有在 schema 里声明过的字段才会被当查询条件**。`strict: false` 让没声明的字段也能存进去，
+但它们搜不了、排不了序，而且从模型上看不出数据的真实形状 —— 这个脚手架历史上就因此
+积了一批"隐形字段"（见 `docs/known-issues.md` 第四轮）。
+
+**规矩：controller 里写进去的字段，都要在 model 里声明。** 只有确实是自由结构的大对象
+（表单内容、快照这类）才留给 `strict: false`。
+
+`config/dataMap.js` 的 `queryMap` 是保留字黑名单。
 
 ## 5. 响应与错误
 
@@ -196,7 +202,9 @@ ctx.error(400, '库存不足');      // -> { data: null, code: 400, message: '�
 
 - [ ] 文件夹名 = 接口前缀 = 前端调用时的 model 字符串，三处一致
 - [ ] `model/index.js` 里 `require('../../../db')`，最后 `mongoose.model('Xxx', schema)`
-- [ ] 要搜索的字段都在 schema 里声明了类型
+- [ ] controller 里读写的字段都在 schema 里声明了（不只是要搜索的）
+- [ ] 需要人工排序的列表，schema 里声明了 `sort_weight: Number`
+      —— `baseGetAll` 默认按 `{ sort_weight: 1, createdAt: -1 }` 排序，没声明这个字段等于只按时间倒序
 - [ ] 具体路径写在 `'GET /:id'` 之前
 - [ ] 删除用 `DEL` 不是 `DELETE`
 - [ ] 新接口的默认权限是「需要登录」，要匿名访问见 `jb-auth-permission`

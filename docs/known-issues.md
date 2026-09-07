@@ -62,6 +62,21 @@
 | 44 | **`miniapp-disable` 引用了不存在的模型**：`mp_user/model`、`order/model` 对应的目录是空的（原项目里就是空的），这份参考实现一旦启用就崩 | 删掉两个空目录，在文件头写明启用前要先自建这两个模块 |
 | 45 | **`right` / `token` / `api` 的几个文件开头有多余空行**，导致后端整体 `eslint` 跑不干净 | 清理；现在后端 `npx eslint src/ util/*.js` 是 0 error |
 
+## 第四轮：补齐 schema 里缺失的字段
+
+代码在读写、但模型里没声明的字段，靠 `strict: false` 存着能跑，代价是
+**它们不能作为查询条件**（`searchQueryFormat` 只处理 schema 里声明过的路径），
+而且从模型上看不出数据的真实形状。
+
+| # | 问题 | 修法 |
+|---|---|---|
+| 46 | **`Token.expierdAt` 拼错了**：代码里用的一直是 `expiredAt`，声明的那个字段永远是空的 | 改名为 `expiredAt`（`SINGLE_SESSION` 的过期查询依赖它） |
+| 47 | **后台新建用户必然失败**：`register` 硬性要求 `phone`，而用户管理的表单里根本没有手机号字段 | 改为「账号和手机号至少填一个」；用户管理补上手机号列（并修掉 `$or` 里 `phone` 为 undefined 时会匹配所有文档的写法） |
+| 48 | **「登录IP」列一直是空的**：前端列名写的是 `loginIP`，schema 里是 `loginIp` | 改正列名 |
+| 49 | **`Account` 缺 6 个字段**：`nickname` `avatar` `gender` `age` `birthday` `lastActiveDate`（`PUT /account/mine` 和 `GET /account/mine` 一直在写），外加常用的 `email` | 补进 schema，现在可以按它们查询 |
+| 50 | **`Api` 缺 `name` / `description`**：`recordMappingApi` 一直在写，权限页面要靠它们展示模块名 | 补进 schema |
+| 51 | **`Form` 缺 `desc` `type` `module` `fields`**：创建、更新、复制三处都在读写 | 补进 schema，`type` / `module` 现在可作为筛选条件 |
+
 ## 由此带来的两个行为变化
 
 - **`JWT_SECRET` 现在是必填**。没配的话服务启动就抛错退出（以前会静默使用一个公开的默认密钥）。
@@ -123,13 +138,7 @@
 要做的话：给菜单项加 `roles` 字段，在 `SideMenu` 里按 `useUserStore().userInfo.role` 过滤，
 按钮级权限同理。
 
-## 🟢 8. form 模块的字段大多没在 schema 里声明
-
-`fields` / `type` / `module` 这些字段 controller 在读写，但 `form/model` 里没有声明，
-靠 `strict: false` 存下来。后果是**这些字段不能作为查询条件**（`searchQueryFormat`
-只认 schema 里声明过的字段）。要按它们筛选就得先补声明。
-
-## 🟢 9. 入口 chunk 仍有 1.5MB
+## 🟢 8. 入口 chunk 仍有 1.5MB
 
 拆包之后入口还是 1576KB（gzip 511KB），主要是 element-plus + fast-crud，
 它们在首屏布局里就要用到，拆出去也一样得下载。
