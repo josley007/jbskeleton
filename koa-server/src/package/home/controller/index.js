@@ -26,6 +26,13 @@ function getIp(ctx) {
   return ip;
 }
 
+function randomPWD() {
+  const strList = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*';
+  return Array.from({
+    length: 8,
+  }, () => strList[Math.floor(Math.random() * strList.length)]).join('');
+}
+
 const SIMPLE_PWD = [
   'password',
   '123456',
@@ -188,7 +195,13 @@ async function register(ctx, next) {
     ctx.error(400, '用户已存在');
     return;
   }
-  if (!password) password = '123456';
+  // 没给密码就随机生成一个，并在返回里带回去。
+  // 原来默认成 '123456'，而它正好在登录的弱口令黑名单里 —— 这样建出来的账号永远登不进去。
+  let generatedPwd = '';
+  if (!password) {
+    password = randomPWD();
+    generatedPwd = password;
+  }
   // let roleRecord = await Role.findById(role);
   // if (!roleRecord) {
   //   roleRecord = await Role.findOne({ name: 'default' });
@@ -205,7 +218,11 @@ async function register(ctx, next) {
     // role: roleRecord._id,
   });
   account = await account.save();
-  ctx.success('Sign in successfully');
+  ctx.success({
+    message: 'Sign in successfully',
+    // 调用方自己给了密码时这里是空串
+    password: generatedPwd,
+  });
 }
 
 /**
@@ -271,13 +288,6 @@ async function changePWD(ctx, next) {
   account.password = crypt.hashPWD(newPassword);
   account = await account.save();
   ctx.success('Reset password successfully');
-}
-
-function randomPWD() {
-  const strList = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789@#$%&*';
-  return Array.from({
-    length: 8,
-  }, () => strList[Math.floor(Math.random() * strList.length)]).join('');
 }
 
 /**

@@ -43,10 +43,14 @@ class upload {
   }
 
   handleFileDir() {
-    const dir = path.join(__dirname, '../../public', this.topDirName);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir);
+    // 上传根目录默认就是 public/（本地开发不变）。
+    // 容器部署时用 UPLOAD_DIR 指到数据卷：上传文件原本直接落在 public 下，
+    // 数据卷如果挂到 /app/public 会把镜像里的 public/admin（前端产物）整个盖掉。
+    const uploadRoot = process.env.UPLOAD_DIR || path.join(__dirname, '../../public');
+    const dir = path.join(uploadRoot, this.topDirName);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
     const dateDir = path.join(dir, this.dateDir);
-    if (!fs.existsSync(dateDir)) fs.mkdirSync(dateDir);
+    if (!fs.existsSync(dateDir)) fs.mkdirSync(dateDir, { recursive: true });
     return dateDir;
   }
 

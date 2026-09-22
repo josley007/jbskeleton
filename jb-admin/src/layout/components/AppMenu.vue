@@ -28,6 +28,15 @@
       </template>
     </el-menu>
 
+    <el-badge
+      :value="unreadCount"
+      :hidden="!unreadCount"
+      class="notify-badge"
+      @click="openNotification"
+    >
+      <el-icon class="notify-icon"><Bell /></el-icon>
+    </el-badge>
+
     <div class="user-nickname">欢迎{{ userInfo.name }}</div>
     <el-dropdown>
       <div class="flex dropdown">
@@ -40,10 +49,13 @@
       </div>
       <template #dropdown>
         <el-dropdown-menu>
-          <el-dropdown-item @click="logoutBtn">退出登录</el-dropdown-item>
+          <el-dropdown-item @click="changeUserPwd">修改密码</el-dropdown-item>
+          <el-dropdown-item divided @click="logoutBtn">退出登录</el-dropdown-item>
         </el-dropdown-menu>
       </template>
     </el-dropdown>
+
+    <NotificationDrawer ref="notificationDrawer" v-model:unreadCount="unreadCount" />
 
     <!-- 修改密码对话框 -->
     <el-dialog v-model="pwdDialogVisible" title="修改密码" width="30%">
@@ -109,6 +121,11 @@ const userStore = useUserStore();
 const router = useRouter();
 const isDark = useDark()
 const notificationDrawer = ref<InstanceType<typeof NotificationDrawer> | null>(null)
+const unreadCount = ref(0)
+
+function openNotification() {
+    notificationDrawer.value?.open()
+}
 
 const menu: ComputedRef<Array<MenuItem>> = computed(() => layoutStore.menu.filter((e: any) => {
     if (e.meta?.role && e.meta.role !== userStore.userInfo.role) {
@@ -226,6 +243,20 @@ function showNotifications() {
 </script>
 
 <style scoped lang="less">
+.notify-badge {
+  margin-right: 14px;
+  cursor: pointer;
+
+  .notify-icon {
+    font-size: 18px;
+    vertical-align: middle;
+  }
+
+  &:hover .notify-icon {
+    color: var(--el-color-primary);
+  }
+}
+
 .app_menu {
   flex: none;
   display: flex;

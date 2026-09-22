@@ -39,6 +39,11 @@ yarn install
 yarn dev                                        # vite，默认 5173
 yarn build                                      # 产物在 dist/
 node code_generator.js name=order p=business     # 生成页面骨架（参数不带 --）
+yarn e2e                                        # 浏览器端到端冒烟
+
+# 部署（在仓库根目录）
+cp .env.example .env                            # 填 JWT_SECRET
+docker compose up -d --build                    # http://localhost:8080/admin/
 ```
 
 **不要自己长跑 `yarn dev`。** 用户通常已经开着服务。要验证后端改动就用 `yarn smoke`：
@@ -70,10 +75,13 @@ node code_generator.js name=order p=business     # 生成页面骨架（参数�
 
 ## 已知的坑
 
-`docs/known-issues.md` 分两部分：**已修复**（51 条，说明这些代码为什么长这样）和
-**仍然存在**（8 条，都是取舍不是 bug）。碰到相关模块前先看一眼，别把坑当成自己写错了。
+`docs/known-issues.md` 分两部分：**已修复**（62 条，说明这些代码为什么长这样）和
+**仍然存在**（7 条，都是取舍不是 bug）。碰到相关模块前先看一眼，别把坑当成自己写错了。
 
-后端 59 个接口都被 `yarn smoke` 覆盖了（79 项断言）。**改完后端跑一次它**，比读代码可靠。
+**验证优先于读代码：**
+- 后端 `cd koa-server && yarn smoke` —— 临时端口 + 临时库跑完 59 个接口（81 项断言），自动清理
+- 前端 `cd jb-admin && yarn e2e` —— 真实浏览器点一遍（18 项断言），自动抓 console 报错和失败请求。
+  测 docker 部署出来的那份：`BASE_URL=http://localhost:8080 yarn e2e`
 
 两个和以前不一样的地方：`JWT_SECRET` 现在是必填项，没配服务起不来；token 会验签，
 旧 token 一律失效。

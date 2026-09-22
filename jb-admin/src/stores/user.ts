@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import util from '@/libs/util';
 import { ElMessage } from 'element-plus';
 import request from '@/plugin/request';
@@ -30,10 +30,14 @@ export const useUserStore = defineStore("user", () => {
     });
 
     async function requestLogin(uname: string, pwd: string) {
-        const isMock = import.meta.env.VITE_APP_MOCK;
+        // 注意：Vite 注入的环境变量是字符串，直接用 `import.meta.env.VITE_APP_MOCK`
+        // 判断的话，VITE_APP_MOCK=false 取到的是字符串 'false'，恒为真，mock 根本关不掉
+        const isMock = import.meta.env.VITE_APP_MOCK === 'true' || import.meta.env.VITE_APP_MOCK === true;
         // mock login data
         let ret;
+        let usedMock = false;
         if (isMock && uname === 'admin' && pwd === '123456') {
+            usedMock = true;
             ret = {
                 token: "1234567890",
                 _id: "1234567890",
@@ -66,7 +70,9 @@ export const useUserStore = defineStore("user", () => {
         util.cookies.set('permissions', permissions.value);
         util.cookies.set('userInfo', JSON.stringify(userInfo.value));
 
-        if (isMock) {
+        // 只有真的走了 mock 分支才提示；走真实接口就必须初始化字典，
+        // 否则 dictByType() 全空、「创建人」下拉也是空的
+        if (usedMock) {
             ElMessage.success("登录成功 (模拟数据)");
         } else {
             useDictStore().initValues();
@@ -102,7 +108,7 @@ export const useUserStore = defineStore("user", () => {
     }
 
     function load() {
-        const isMock = import.meta.env.VITE_APP_MOCK;
+        const isMock = import.meta.env.VITE_APP_MOCK === 'true' || import.meta.env.VITE_APP_MOCK === true;
         try {
             token.value = util.cookies.get('token') || '';
             userId.value = util.cookies.get('userId') || '';
@@ -132,5 +138,13 @@ export const useUserStore = defineStore("user", () => {
         }
     }
 
-    return { token, username, roles, permissions, userInfo, requestLogin, requestLogout, load };
+    /** 当前用户的角色名（对应后端 Role.name），未登录时为空串 */
+    const role = computed(() => (userInfo.value?.role as unknown as string) || '');
+    /** 按钮级权限的约定入口：v-if="userStore.isAdmin" */
+    const isAdmin = computed(() => role.value === 'admin');
+
+    return {
+        token, username, roles, permissions, userInfo, role, isAdmin,
+        requestLogin, requestLogout, load,
+    };
 });

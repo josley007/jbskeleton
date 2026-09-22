@@ -131,6 +131,15 @@ async function main() {
   });
   check('POST /register 创建账号', j.code === 200, JSON.stringify(j));
 
+  // 不给密码时后端要随机生成一个并回传。
+  // 原来默认成 '123456'，而它正好在登录的弱口令黑名单里 —— 这样建出来的账号永远登不进去
+  const autoUser = `smoke_auto${Date.now()}`;
+  const auto = await POST('/register', { username: autoUser, name: '自动密码', role: 'user' });
+  const autoPwd = auto.data && auto.data.password;
+  check('不给密码时自动生成并回传', auto.code === 200 && !!autoPwd && autoPwd.length >= 8, `password=${autoPwd}`);
+  j = await POST('/login', { username: autoUser, password: autoPwd }, { token: '' });
+  check('自动生成的密码可以直接登录', j.code === 200 && !!(j.data && j.data.token), JSON.stringify(j).slice(0, 120));
+
   j = await GET(`/account?username=${testPhone}`);
   const testUser = j.data.items.find((x) => x.username === testPhone);
   check('新账号能被列表查到', !!testUser, testUser ? `id=${testUser._id}` : `total=${j.data.totalNum}`);

@@ -10,7 +10,8 @@
     "build-only": "vite build",
     "type-check": "vue-tsc --noEmit -p tsconfig.vitest.json --composite false",
     "lint": "eslint . --ext .vue,.js,.jsx,.cjs,.mjs,.ts,.tsx,.cts,.mts --fix --ignore-path .gitignore",
-    "format": "prettier --write src/"
+    "format": "prettier --write src/",
+    "e2e": "node ./e2e/smoke.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",
@@ -19,6 +20,7 @@
     "@fast-crud/ui-element": "^1.19.2",
     "@fast-crud/ui-interface": "^1.19.2",
     "@popperjs/core": "^2.11.8",
+    "@vueuse/core": "^9.13.0",
     "axios": "^1.6.2",
     "dayjs": "^1.11.10",
     "element-plus": "^2.4.2",
@@ -54,6 +56,7 @@
     "jsdom": "^22.1.0",
     "less": "^4.2.0",
     "npm-run-all2": "^6.1.1",
+    "playwright-core": "^1.63.0",
     "prettier": "^3.0.3",
     "typescript": "~5.2.0",
     "vite": "^4.4.11",

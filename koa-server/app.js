@@ -1,5 +1,6 @@
 const dotenv = require('dotenv');
 const path = require('path');
+const fs = require('fs');
 
 if (process.env.NODE_ENV === 'production') {
   dotenv.config({ path: path.join(__dirname, '.env') });
@@ -111,9 +112,36 @@ app.use(async (ctx, next) => {
 });
 
 // static file
-app.use(koaMount('/public', koaStatic(path.join(__dirname, './public/'))));
+const publicDir = path.join(__dirname, './public');
+app.use(koaMount('/public', koaStatic(publicDir)));
 
-app.use(koaMount('/admin', koaStatic(path.join(__dirname, './public/admin'))));
+// 上传目录被 UPLOAD_DIR 指到别处时（容器部署挂数据卷），也要能通过 /public 访问到。
+// koa-static 找不到文件会往下走，所以两个目录可以叠加挂载。
+const uploadDir = process.env.UPLOAD_DIR;
+if (uploadDir && path.resolve(uploadDir) !== path.resolve(publicDir)) {
+  app.use(koaMount('/public', koaStatic(uploadDir)));
+}
+
+// 后台管理端是单页应用：/admin/system/users 这类深链接在磁盘上没有对应文件，
+// koa-static 会放行到最后变成 404 —— 也就是生产环境下刷新页面必挂。
+// 这里把「/admin 下、没有扩展名、最终 404」的 GET 请求回落到 index.html，交给前端路由。
+const adminIndex = path.join(publicDir, 'admin', 'index.html');
+app.use(async (ctx, next) => {
+  await next();
+  if (
+    ctx.status === 404
+    && ctx.method === 'GET'
+    && ctx.path.startsWith('/admin')
+    && !path.extname(ctx.path)
+    && fs.existsSync(adminIndex)
+  ) {
+    ctx.type = 'html';
+    ctx.body = fs.createReadStream(adminIndex);
+  }
+});
+
+// 后台管理端构建产物
+app.use(koaMount('/admin', koaStatic(path.join(publicDir, 'admin'))));
 
 // format response
 app.use(response);

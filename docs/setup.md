@@ -50,16 +50,69 @@ cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 - 角色 `admin`（全权限）和 `default`
 - 账号 **`admin` / `Sharing2@`** ← 登录后立刻改密码
 
-## 构建与部署
+## 部署（Docker 一体化，已验证）
+
+前端构建产物打进后端镜像的 `public/admin`，一个容器同时提供 API 和后台，另起一个 mongo 容器。
 
 ```bash
-cd jb-admin && yarn build              # 产物在 dist/
-cp -r dist/* ../koa-server/public/admin/
-cd ../koa-server && yarn start         # pm2 启动，读 .env
+cp .env.example .env          # 填 JWT_SECRET，没填 up 会直接报错退出
+docker compose up -d --build
+# 打开 http://localhost:${APP_PORT}/admin/   默认 8080
 ```
 
-同域部署时把 `jb-admin/.env` 的 `VITE_APP_BASE_API` 留空。
-也可以用自带的 `Dockerfile` / `docker-compose.yml` / `yarn build:docker`。
+`.env`（给 compose 用的，和 `koa-server/.env.development` 不是一回事）：
+
+| 变量 | 说明 |
+|---|---|
+| `APP_PORT` | 宿主机端口，默认 8080 |
+| `DB_NAME` | 数据库名，每个项目用独立的 |
+| `JWT_SECRET` | **必填**，随机长串。`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `ADMINS` | 超级管理员用户名，逗号分隔 |
+| `SINGLE_SESSION` | 单点登录开关 |
+| `NPM_REGISTRY` | 构建时用的 npm 源，默认国内源 |
+
+数据卷：`uploads`（上传文件）、`logs`、`mongodata`。
+**上传目录不能挂在 `/app/public`** —— 那会把镜像里的 `public/admin`（前端产物）盖掉，
+所以容器里用 `UPLOAD_DIR=/app/data/upload`，`app.js` 会把它一并挂到 `/public` 下对外提供。
+
+常用命令：
+
+```bash
+docker compose logs -f app        # 看日志
+docker compose up -d --build      # 改完代码重新发布
+docker compose down               # 停止（数据卷保留）
+docker compose down -v            # 连数据一起删
+```
+
+### 网络受限时
+
+国内网络下构建可能卡在拉基础镜像或装依赖，两处都能绕：
+
+```bash
+# 1. 拉不到 docker.io 的基础镜像：先通过镜像源拉下来打上本地 tag
+docker pull docker.m.daocloud.io/library/node:20-alpine
+docker tag  docker.m.daocloud.io/library/node:20-alpine node:20-alpine
+docker pull docker.m.daocloud.io/library/node:20-slim
+docker tag  docker.m.daocloud.io/library/node:20-slim  node:20-slim
+
+# 2. npm 源：默认已经是 registry.npmmirror.com，要换官方源
+docker compose build --build-arg NPM_REGISTRY=https://registry.yarnpkg.com
+```
+
+> 后端镜像用的是 Debian slim 而不是 alpine：`bcrypt` / `sharp` 在 glibc 上有预编译产物，
+> alpine 要现场装 python3/make/g++ 编译，既慢又多一个「apk 源必须可达」的前提。
+
+## 不用 Docker 的话
+
+```bash
+cd jb-admin && yarn build                 # 产物在 dist/
+cp -r dist/* ../koa-server/public/admin/
+cd ../koa-server
+npm i -g pm2                              # pm2 没有写进依赖，要全局装
+yarn start                                # 读 .env，NODE_ENV=production
+```
+
+同域部署时把 `jb-admin/.env` 的 `VITE_APP_BASE_API` 留空即可。
 
 ## 排查
 

@@ -9,12 +9,20 @@ const pageRequest = (query: UserPageQuery) => {
   return basePage('account', query)
 }
 
-const addRequest = ({ form }: any) => {
-  return request({
+const addRequest = async ({ form }: any) => {
+  const res: any = await request({
     url: '/register',
     method: 'post',
     data: form
   })
+  // 没填密码时后端会随机生成一个，这里必须显示出来，否则谁都不知道初始密码是什么
+  if (res?.password) {
+    ElMessageBox.alert(`初始密码：${res.password}`, '账号创建成功', {
+      confirmButtonText: '我记下了',
+      type: 'success'
+    })
+  }
+  return res
 }
 
 const editRequest = ({ form }: any) => {
@@ -164,7 +172,7 @@ export default function ({ crudExpose, context }: CreateCrudOptionsProps): Creat
             show: true,
           },
           form: {
-            helper: '留空默认为123456',
+            helper: '留空则自动生成一个随机密码，创建后会弹出来',
           }
         },
         confirmPassword: {

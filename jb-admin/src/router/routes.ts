@@ -33,8 +33,17 @@ export const systemRoutes = [
     },
     component: async () => await import('@/views/sys/role/RoleList.vue')
   },
-  // 「权限管理」（Api / Right 两张表的可视化配置）和「系统设置」还没有页面。
-  // 要补的话按 .claude/skills/jb-admin-page 的流程加，后端 /api、/right 接口已就绪。
+  {
+    path: '/system/permissions',
+    name: 'SystemPermissions',
+    meta: {
+      title: '权限管理',
+      cache: true
+    },
+    component: async () => await import('@/views/sys/permission/PermissionList.vue')
+  },
+  // 「系统设置」还没有页面，也没有对应的后端模型。
+  // 要补的话按 .claude/skills/jb-admin-page 的流程加。
   {
     path: '/system/dictionary',
     name: 'SystemDictionary',

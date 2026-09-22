@@ -77,6 +77,25 @@
 | 50 | **`Api` 缺 `name` / `description`**：`recordMappingApi` 一直在写，权限页面要靠它们展示模块名 | 补进 schema |
 | 51 | **`Form` 缺 `desc` `type` `module` `fields`**：创建、更新、复制三处都在读写 | 补进 schema，`type` / `module` 现在可作为筛选条件 |
 
+## 第五轮：部署与前端实测
+
+部署方案此前从没被验证过 —— 我写在文档里的那套是照着 Dockerfile 推的，实际上整条链路是断的。
+这一轮把它跑通，并用 Playwright 对**部署出来的真实环境**点了一遍（18 项断言全通过）。
+
+| # | 问题 | 修法 |
+|---|---|---|
+| 52 | **Docker 部署根本起不来**：`CMD ["npm","run","compose"]` 指向一个不存在的 script，容器起来即退，配合 `restart: unless-stopped` 无限重启 | 重写为仓库根目录的三阶段 `Dockerfile` + `docker-compose.yml`，直接 `node app.js` |
+| 53 | **干净环境 `yarn install` 必失败**：两个 `yarn.lock` 里 1500+ 条 `resolved` 指向 `r.cnpmjs.org` / `r2.cnpmjs.org`，后者证书已过期。本机没暴露是因为 `node_modules` 已存在 | 统一换成 `registry.npmmirror.com`（路径格式一致，integrity 不变） |
+| 54 | **生产环境刷新页面必挂**：`/admin/system/users` 这类深链接磁盘上没有文件，`koa-static` 放行到最后变成 404 | `app.js` 加 SPA 回落：`/admin` 下、无扩展名、最终 404 的 GET 回落到 `index.html` |
+| 55 | **数据卷会盖掉前端产物**：上传文件直接落在 `public/` 下，挂 `/app/public` 就把 `public/admin` 盖没了 | 上传根目录改为 `UPLOAD_DIR` 可配置，容器里指向独立数据卷并一并挂到 `/public` |
+| 56 | **JWT_SECRET 会被打进镜像**：原 `.dockerignore` 没排除 `.env*` | 显式排除所有 `.env*`（只放行前端构建要用的 `jb-admin/.env`，里面只有 VITE_ 公开变量）；配置一律由 compose 注入 |
+| 57 | **`VITE_APP_MOCK=false` 关不掉 mock**：Vite 注入的是字符串，`'false'` 恒为真。后果是真实登录也弹「登录成功 (模拟数据)」，**而且跳过了 `dictStore.initValues()`** —— 所有 `dictByType()` 都是空的 | 显式比较 `=== 'true'`；提示只在真的走了 mock 分支时出现，字典初始化不再受它影响 |
+| 58 | **「修改密码」和通知铃铛没有入口**：`changeUserPwd`、`NotificationDrawer`、`Bell` 都写了/import 了，模板里一个都没渲染，下拉菜单只有「退出登录」 | 补上铃铛（带未读角标）和下拉里的「修改密码」 |
+| 59 | **`@vueuse/core` 没声明**：`SideMenu.vue` 在用，只靠传递依赖 | 写进 `package.json` |
+| 60 | **菜单不按权限过滤**：所有登录用户看到同样的菜单，非管理员点进去就是 403 | `MenuItem.roles` + 按角色过滤，子项被过滤光的父项自动隐藏；`userStore.isAdmin` 作为按钮级权限的约定入口 |
+| 61 | **权限管理页缺失**：`Api` / `Right` 只能直接改库 | 新增「权限管理」页（接口清单改访问级别 + 用户授权两个标签） |
+| 62 | **`build-docker.js` / `koa-server/Dockerfile` / `koa-server/docker-compose.yml` 与新方案冲突** | 删除，统一到根目录那套 |
+
 ## 由此带来的两个行为变化
 
 - **`JWT_SECRET` 现在是必填**。没配的话服务启动就抛错退出（以前会静默使用一个公开的默认密钥）。
@@ -96,11 +115,10 @@
 > 注意：git 历史里还留着优化前那 98MB。介意仓库体积的话，分发时按
 > `jb-init-project` 的做法用 robocopy 排除 `.git`，或者 `rm -rf .git && git init` 重开。
 
-## 🟡 2. 权限管理 / 系统设置没有页面
+## 🟢 2. 系统设置页还没有
 
-`Api`（接口清单 + `auth` 等级）和 `Right`（按人授权）目前只能直接改库。
-后端接口 `/api`、`/right` 都是现成的，要补页面按 `jb-admin-page` skill 的流程走。
-系统设置页同理，目前没有对应的后端模型。
+`Api` / `Right` 已经有「权限管理」页了。系统设置页没做，也没有对应的后端模型 ——
+真要做的话得先想清楚「设置」存什么，`dict` 表其实已经能覆盖大部分配置项。
 
 ## 🟡 3. 角色用名字而不是 ObjectId 关联
 
@@ -131,12 +149,14 @@
 管理员填写的解析器代码。信任级别 = 能进后台配表单的人。
 不要把不受信任来源的解析器代码存进库里。
 
-## 🟡 7. 菜单不做权限过滤
+## 🟡 7. 前端 `yarn lint` 有 14 个既有 error
 
-`src/menu/index.ts` 是静态数组，所有登录用户看到的菜单完全一样。
-非管理员点进「用户管理」会拿到 403 提示（不会再被踢回登录页，但菜单项还在）。
-要做的话：给菜单项加 `roles` 字段，在 `SideMenu` 里按 `useUserStore().userInfo.role` 过滤，
-按钮级权限同理。
+全部集中在 `src/components/JbExcel/Cell/Cell.vue`（「在线表格」的单元格组件，3600 行示例代码）：
+直接改 props（`vue/no-mutating-props`）、Vue 2 时代的 `.native` 修饰符，
+还有一处 `v-else-if` 分支被前面的条件完全覆盖、**永远执行不到**。
+
+功能上目前正常（`yarn build` 和 `yarn e2e` 都过），但真要改这个文件之前建议先把这几条理顺。
+后端 `npx eslint src/ util/*.js` 是 0 error。
 
 ## 🟢 8. 入口 chunk 仍有 1.5MB
 

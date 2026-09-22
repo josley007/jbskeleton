@@ -139,9 +139,24 @@ jb-admin/
 
 ## 部署
 
-1. `cd jb-admin && yarn build`
-2. 把 `dist/` 内容放到 `koa-server/public/admin/`
-3. `cd koa-server && yarn start`（pm2）
-   或用自带的 `Dockerfile` / `docker-compose.yml` / `yarn build:docker`
+一体化 Docker 镜像（根目录 `Dockerfile` 三阶段）：
 
-同域部署时前端 `.env` 里 `VITE_APP_BASE_API` 留空即可走相对路径。
+```
+1. admin-builder  node:20-alpine   yarn install + yarn build  ->  dist/
+2. server-deps    node:20-slim     yarn install --production  ->  node_modules/
+3. runtime        node:20-slim     koa-server/ + dist -> public/admin
+                                   CMD ["node", "app.js"]
+```
+
+`docker-compose.yml` 起 app + mongo 两个服务，配置全部由 compose 的 `environment` 注入
+（镜像里不带任何 `.env` 文件，`.dockerignore` 显式排除）。
+
+两个部署相关的实现细节：
+
+- **SPA 回落**：`/admin/system/users` 这类深链接在磁盘上没有对应文件，`koa-static` 会放行到
+  最后变成 404 —— 也就是刷新页面必挂。`app.js` 里对「`/admin` 下、无扩展名、最终 404」的
+  GET 请求回落到 `index.html`，交给前端路由。
+- **上传目录**：上传文件默认直接落在 `public/` 下，数据卷如果挂 `/app/public` 会盖掉
+  `public/admin`。容器里用 `UPLOAD_DIR` 指到独立数据卷，`app.js` 把它一并挂到 `/public`。
+
+详细步骤和网络受限时的绕法见 [setup.md](setup.md)。

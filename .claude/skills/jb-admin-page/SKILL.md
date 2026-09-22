@@ -133,7 +133,28 @@ await request({ url: '/order/stats', method: 'get', params: { month } })
 - `VITE_APP_MOCK=true` 时 `admin/123456` 可以不连后端直接进系统，只用于后端没起来时调样式，
   **提交前确认是 false**。
 
-## 5. 自定义组件
+## 5. 菜单按角色过滤
+
+菜单项支持 `roles`，不写 = 所有登录用户可见；子项被过滤光的父项会自动隐藏：
+
+```ts
+{
+  title: '系统管理', icon: 'Setting', url: '/system/users', module: 'system',
+  roles: ['admin'],          // 只有 admin 能看到这一组
+  child: [ /* ... */ ],
+}
+```
+
+过滤在 `src/stores/layout.ts` 里做，按 `useUserStore().role`（对应后端 `Role.name`）。
+按钮级权限用 `useUserStore().isAdmin` 或自己比 `role`：
+
+```vue
+<el-button v-if="userStore.isAdmin" @click="onDelete">删除</el-button>
+```
+
+**菜单只管看得见看不见，真正的拦截在后端**（见 `jb-auth-permission`）。
+
+## 6. 自定义组件
 
 放 `src/components/`，PascalCase，名词开头，用的时候显式 import。现成的：
 
@@ -146,7 +167,7 @@ await request({ url: '/order/stats', method: 'get', params: { month } })
 
 业务逻辑不要写在组件里，放 store 或页面。
 
-## 6. 自检清单
+## 7. 自检清单
 
 - [ ] `node code_generator.js name=xxx`，参数没带 `--`
 - [ ] 路由已加进 `routes.ts` 的 `routes` 汇总数组，`name` 唯一
