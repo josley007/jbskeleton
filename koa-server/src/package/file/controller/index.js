@@ -1,4 +1,3 @@
-/* eslint-disable prefer-destructuring */
 const AzureService = require('../../../../util/uploader/azureService');
 const Uploader = require('../../../../util/uploader');
 const Model = require('../model');

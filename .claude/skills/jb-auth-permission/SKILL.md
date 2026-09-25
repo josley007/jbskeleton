@@ -95,7 +95,7 @@ async function getAll(ctx) {
 
 ## 4. 账号体系
 
-- `Account`：`username`（唯一）/ `phone` / `password`(bcrypt, `select: false`) / `name` /
+- `Account`：`username`（唯一）/ `phone` / `password`(bcryptjs 哈希, `select: false`) / `name` /
   `role`(String，对应 `Role.name`，默认 `user`) / `department` /
   `status`(`pending|active|inactive`) / 自增 `id` / 业务码 `uuid`。
 - 首次启动自动建 **`admin` / `Sharing2@`**，角色 `admin`。上线前必须改密码。

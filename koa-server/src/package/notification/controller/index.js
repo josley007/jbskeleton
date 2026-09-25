@@ -92,7 +92,7 @@ async function readOne(ctx) {
   const record = await Model.findOneAndUpdate(
     { _id: ctx.params.id, ...ownScope(ctx) },
     { status: 'read', readAt: new Date() },
-    { new: true },
+    { returnDocument: 'after' },
   );
   if (!record) {
     ctx.error(404, '通知不存在');

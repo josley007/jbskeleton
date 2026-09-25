@@ -17,7 +17,6 @@ yarn dev                                                  # nodemon 热重载，
 yarn smoke                                                # 冒烟测试（临时端口 + 临时库，自动清理）
 yarn start                                                # pm2 启动（读 .env）
 yarn add-model --name=order --title=订单 --desc=订单管理    # 生成模块骨架
-yarn build:docker                                         # 构建镜像
 ```
 
 ## 30 秒上手

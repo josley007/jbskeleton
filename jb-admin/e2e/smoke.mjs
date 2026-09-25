@@ -68,7 +68,7 @@ async function expectRows(page, label) {
     await page.waitForSelector('.el-table__row', { timeout: 15000 });
     const n = await page.locator('.el-table__row').count();
     check(`${label}：表格有数据`, n > 0, `${n} 行`);
-  } catch (e) {
+  } catch {
     check(`${label}：表格有数据`, false, '等不到表格行');
   }
 }

@@ -309,7 +309,6 @@ if (data.code && data.data) {
     value: item.value
   }));
 }`)
-let updateTimer: ReturnType<typeof setTimeout> | null = null
 let configTimer: ReturnType<typeof setTimeout> | null = null
 
 // 本地配置（独立维护，不直接绑定父组件）

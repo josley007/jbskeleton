@@ -1,4 +1,3 @@
-/* eslint-disable camelcase */
 // 微信控制器，登陆，转发
 
 const request = require('request');
@@ -16,9 +15,9 @@ const getRawBody = require('raw-body');
  * 并不存在（只剩空目录，已删除）。要启用小程序能力，先按 koa-server-module skill
  * 建好这两个模块，再把本目录改名去掉 -disable 后缀。
  */
-// eslint-disable-next-line import/no-unresolved, import/extensions
+// eslint-disable-next-line import/extensions
 const MpUser = require('../../mp_user/model');
-// eslint-disable-next-line import/no-unresolved, import/extensions
+// eslint-disable-next-line import/extensions
 const Order = require('../../order/model');
 // 引入jwt
 const jwt = require('../../../../util/jwt');

@@ -42,7 +42,7 @@ function describeModifys(obj = {}, originData = {}) {
   for (const key in obj) {
     // eslint-disable-next-line no-continue
     if (key === '_id' || key === 'createdAt' || key === 'updatedAt' || key === 'updatedBy') continue;
-    // eslint-disable-next-line no-prototype-builtins
+
     const element = obj[key];
     if (element !== originData[key]) {
       if (element.toString().endsWith('000Z')) {

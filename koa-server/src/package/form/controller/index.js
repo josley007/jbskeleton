@@ -42,7 +42,7 @@ async function getById(ctx) {
   const { id } = ctx.params;
 
   // 获取当前表单
-  const currentForm = await Model.findOne({ _id: mongoose.Types.ObjectId(id) })
+  const currentForm = await Model.findOne({ _id: new mongoose.Types.ObjectId(id) })
     .populate('updatedBy')
     .select('+form');
   if (!currentForm) {
@@ -146,8 +146,13 @@ async function update(ctx) {
     ctx.throw(404, '表单不存在');
   }
 
+  // 调用方没传 version 时按「原地更新」处理。
+  // 原来直接拿 undefined 去比，必然不等于当前版本 -> 走新建版本分支 ->
+  // 存进一条 version 为 undefined 的记录（mongoose 9 起会直接校验失败）
+  const nextVersion = version === undefined || version === null ? currentForm.version : version;
+
   // 如果版本号不同，创建新记录
-  if (version !== currentForm.version) {
+  if (nextVersion !== currentForm.version) {
     // 将旧记录标记为历史版本，仅限当前表单版本族
     const rootId = currentForm.originalId || currentForm._id;
     await Model.updateMany(
@@ -163,7 +168,7 @@ async function update(ctx) {
       type: currentForm.type,
       fields,
       form,
-      version,
+      version: nextVersion,
       isLatest: 1,
       originalId: currentForm.originalId || currentForm._id, // 保存原始表单ID，确保为 ObjectId
       createdBy: user ? user._id : null,
@@ -207,7 +212,7 @@ async function copy(ctx) {
   const { id } = ctx.params;
 
   // 获取要复制的表单
-  const originalForm = await Model.findOne({ _id: mongoose.Types.ObjectId(id) })
+  const originalForm = await Model.findOne({ _id: new mongoose.Types.ObjectId(id) })
     .select('+form')
     .lean(); // 使用lean()获取纯JS对象，避免Mongoose对象的副作用
   if (!originalForm) {

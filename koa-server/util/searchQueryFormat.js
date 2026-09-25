@@ -1,6 +1,6 @@
 // 排除既定的查询关键字
 const dayjs = require('dayjs');
-// eslint-disable-next-line import/no-extraneous-dependencies
+
 const rescape = require('@stdlib/utils-escape-regexp-string');
 const mongoose = require('mongoose');
 const {

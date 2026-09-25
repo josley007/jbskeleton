@@ -96,6 +96,41 @@
 | 61 | **权限管理页缺失**：`Api` / `Right` 只能直接改库 | 新增「权限管理」页（接口清单改访问级别 + 用户授权两个标签） |
 | 62 | **`build-docker.js` / `koa-server/Dockerfile` / `koa-server/docker-compose.yml` 与新方案冲突** | 删除，统一到根目录那套 |
 
+## 第六轮：依赖升级 + bcryptjs
+
+把两端依赖全部升到最新，并把 `bcrypt`（原生模块）换成 `bcryptjs`（纯 JS）。
+升级过程中被暴露出来的问题：
+
+| # | 问题 | 修法 |
+|---|---|---|
+| 63 | **`mongoAutoId` 的 pre-save 钩子同时用了 `async` 和 `next`**：mongoose 7 起 async 钩子不再接收 `next`，一保存就报 `next is not a function` | 改成纯 async（靠 Promise 表达成败） |
+| 64 | **`PUT /form` 不传 version 时写入 `version: undefined`**：原来拿 undefined 去比必然不等于当前版本，直接走「新建版本」分支。mongoose 9 的校验更严，这才暴露出来 | 不传时按「原地更新」处理 |
+| 65 | **`mongoose.Types.ObjectId(id)` 少了 `new`**（2 处）：mongoose 7 起必须 new 调用 | 补上 |
+| 66 | **`useNewUrlParser` 连接选项已被移除** | 删掉 |
+| 67 | **路由注册带结尾斜杠**：`@koa/router` 15（path-to-regexp 8）对结尾斜杠严格匹配，注册成 `/account/` 会让 `/account` 404 | 注册时统一去掉结尾斜杠，和 `Api` 表的规范化保持一致 |
+| 68 | **`util/auth.js` / `util/accessValidation.js` 是坏死文件**：CJS `require` 混 ESM `export default`，一旦被 require 就是 SyntaxError；逻辑也是废的（`validateRole` 永远返回假值，`accessValidation` 读的是早就不用的 `ctx.headers.token`）；且无人引用 | 删除 |
+| 69 | **`Cell.vue` 的两处 `@click.native`**：Vue 3 已移除 `.native` 修饰符，这两个 radio 的点击处理**一直不会触发** | 改成 `@click` |
+| 70 | **`main.ts` 里一条多余的 `@ts-ignore`**：换成 `@ts-expect-error` 后被 TS 指出「下一行本来就没错」 | 删掉 |
+| 71 | **4 个从未被引用的依赖**：`koa-jwt` / `node-xlsx` / `wechat-pay-v3` / `wechatpay-node-v3` | 移除 |
+| 72 | **`@vueuse/core` 只靠传递依赖**（上一轮已补）、`vuedraggable` 与 `v-calendar` 的 `latest` 指向 Vue 2 版本 | 两者改用 `next` tag（分别是 4.x / 3.x） |
+| 73 | **`findOneAndUpdate` 的 `new: true` 选项已废弃**（mongoose 9 每次启动都警告） | 7 处改成 `returnDocument: 'after'` |
+
+### 升级中做的取舍
+
+- **Node 基线 20 → 22**：Node 20 已于 2026-04 EOL，且 `@azure/storage-blob` 最新版要求 `>=22`。
+  Dockerfile、init 脚本、两个 `package.json` 的 `engines` 都已同步。
+- **TypeScript 固定在 5.9，没上 7**：TS 7 是 Go 重写版，包结构变了，`vue-tsc` 3 还读不了它的
+  `./lib/tsc` 子路径。等 Vue 工具链跟上再升。
+- **agenda 5 → 6 是重写级改动**：v6 把存储后端拆成了独立包，构造参数从 `{ db }` 变成
+  `{ backend: new MongoBackend(...) }`，任务处理器也不再有 `done` 回调。
+  已按新 API 改写并加装 `@agendajs/mongo-backend`。
+- **Vite 4 → 8 换成了 Rolldown 打包器**：`manualChunks` 只接受函数形式了。
+  好处很明显：构建从 13 秒降到 0.8 秒，入口 chunk 从 1576KB 降到 1051KB。
+- **ESLint 8 → 10 需要迁移到 flat config**（.eslintrc 已被移除）。
+  后端用官方 `FlatCompat` 把 `airbnb-base` 原样桥接进来，规则集和升级前完全一致；
+  前端的 `@vue/eslint-config-typescript` 14 比 12 严了一档，把 `no-explicit-any` 和
+  `no-unused-vars` 调回原来的力度（fast-crud 的回调签名里 `any` 是惯用写法）。
+
 ## 由此带来的两个行为变化
 
 - **`JWT_SECRET` 现在是必填**。没配的话服务启动就抛错退出（以前会静默使用一个公开的默认密钥）。

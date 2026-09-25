@@ -18,13 +18,13 @@ Write-Step "检查运行环境"
 
 $nodeCmd = Get-Command node -ErrorAction SilentlyContinue
 if (-not $nodeCmd) {
-  Write-Err "未找到 Node.js，请先安装 20 以上版本: https://nodejs.org/"
+  Write-Err "未找到 Node.js，请先安装 22 以上版本: https://nodejs.org/"
   exit 1
 }
 $nodeVersion = (node --version).TrimStart('v')
 $nodeMajor = [int]($nodeVersion.Split('.')[0])
-if ($nodeMajor -lt 20) {
-  Write-Err "Node.js 版本为 $nodeVersion，需要 20 或更高"
+if ($nodeMajor -lt 22) {
+  Write-Err "Node.js 版本为 $nodeVersion，需要 22 或更高"
   exit 1
 }
 Write-Ok "Node.js $nodeVersion"

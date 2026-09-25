@@ -20,7 +20,7 @@
                 :style="choiceGroupStyle(col.attributes)" v-model="formData[safeFieldId]"
                 :class="{ 'ng-warning': isNgWarning }"
                 style="width: 100%;">
-                <el-radio v-for="(opt, k) in finalOptions" :key="k" :value="opt.value" @click.native.prevent="onClickRadioOption(opt.value)" :class="{ 'ng-option': opt.value === 'NG' }">{{ opt.label ||
+                <el-radio v-for="(opt, k) in finalOptions" :key="k" :value="opt.value" @click.prevent="onClickRadioOption(opt.value)" :class="{ 'ng-option': opt.value === 'NG' }">{{ opt.label ||
                     opt.value }}</el-radio>
             </el-radio-group>
             <el-select v-else-if="col.attributes.type === 'select'" filterable
@@ -54,7 +54,7 @@
                 :style="choiceGroupStyle(col.attributes)" v-model="formData[safeFieldId]"
                 :class="{ 'ng-warning': isNgWarning }"
                 style="width: 100%;">
-                <el-radio v-for="(opt, k) in finalOptions" :key="k" :value="opt.value" @click.native.prevent="onClickRadioOption(opt.value)" :class="{ 'ng-option': opt.value === 'NG' }">{{ opt.label ||
+                <el-radio v-for="(opt, k) in finalOptions" :key="k" :value="opt.value" @click.prevent="onClickRadioOption(opt.value)" :class="{ 'ng-option': opt.value === 'NG' }">{{ opt.label ||
                     opt.value }}</el-radio>
             </el-radio-group>
             <el-select v-else-if="col.attributes.type === 'select'" filterable

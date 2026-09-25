@@ -64,7 +64,6 @@ function filterSensitiveData(obj) {
 
   const filtered = Array.isArray(obj) ? [] : {};
 
-  // eslint-disable-next-line no-restricted-syntax
   for (const [key, value] of Object.entries(obj)) {
     const lowerKey = key.toLowerCase();
 

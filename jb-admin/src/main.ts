@@ -46,7 +46,7 @@ const app = createApp(App)
 app.use(pinia)
 
 const fastCrudOption: FsSetupOptions = {
-  // @ts-ignore
+  // @ts-expect-error fast-crud 的类型定义与实际配置对不上
   commonOptions() {
     return {
       request: {
@@ -197,7 +197,6 @@ app
   .use(ui)
   .use(FastCrud, {
     ...fastCrudOption,
-    // @ts-ignore
     async dictRequest(dict: any) {
       return await request({ url: dict.url }).then((res: any) => {
         return res.items.map((item: any) => {

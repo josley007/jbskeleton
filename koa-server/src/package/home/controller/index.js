@@ -123,7 +123,7 @@ async function login(ctx, next) {
       loginDate: new Date(),
       loginIp: ip,
       loginSource: 'web',
-    }, { new: true });
+    }, { returnDocument: 'after' });
     // store token on redis
     if (ctx.state.redis) {
       const { redis } = ctx.state;

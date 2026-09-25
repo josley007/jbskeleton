@@ -12,7 +12,8 @@ if (process.env.NODE_ENV === 'production') {
 
 const Koa = require('koa');
 const bodyParser = require('koa-bodyparser');
-const koaBody = require('koa-body');
+// koa-body 6 起改为具名导出
+const { koaBody } = require('koa-body');
 const koaStatic = require('koa-static');
 const koaMount = require('koa-mount');
 const cors = require('@koa/cors');

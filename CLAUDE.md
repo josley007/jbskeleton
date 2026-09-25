@@ -75,8 +75,10 @@ docker compose up -d --build                    # http://localhost:8080/admin/
 
 ## 已知的坑
 
-`docs/known-issues.md` 分两部分：**已修复**（62 条，说明这些代码为什么长这样）和
+`docs/known-issues.md` 分两部分：**已修复**（73 条，说明这些代码为什么长这样）和
 **仍然存在**（7 条，都是取舍不是 bug）。碰到相关模块前先看一眼，别把坑当成自己写错了。
+
+**环境要求 Node 22+**（Node 20 已 EOL）。密码哈希用 `bcryptjs`，不需要任何原生模块编译。
 
 **验证优先于读代码：**
 - 后端 `cd koa-server && yarn smoke` —— 临时端口 + 临时库跑完 59 个接口（81 项断言），自动清理

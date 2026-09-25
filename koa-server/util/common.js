@@ -1,6 +1,6 @@
 /* eslint-disable no-restricted-globals */
 /* eslint-disable no-cond-assign */
-/* eslint-disable no-param-reassign */
+
 module.exports = {
   timeFormat(timestamp, needAdd8Hours = true) {
     if (!timestamp) {

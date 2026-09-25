@@ -50,7 +50,7 @@ cd koa-server && yarn install
 cd ../jb-admin && yarn install
 ```
 
-Node 20+，用 yarn。装得慢就 `yarn config set registry https://registry.npmmirror.com/`。
+Node 22+，用 yarn。装得慢就 `yarn config set registry https://registry.npmmirror.com/`。
 
 ## 4. 清掉示例代码
 

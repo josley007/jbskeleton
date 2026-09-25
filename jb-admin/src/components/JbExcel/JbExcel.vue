@@ -3694,7 +3694,7 @@ onMounted(() => {
   state.orientation = props.orientationProp || "portrait";
   if (Array.isArray(props.modelValue) && props.modelValue.length) {
     try {
-      let table = calcCellsSize(JSON.parse(JSON.stringify(props.modelValue)));
+      const table = calcCellsSize(JSON.parse(JSON.stringify(props.modelValue)));
       // 不在加载时即时生成ID，只在保存时生成
       state.tBody = table;
       const cw = [];
@@ -3952,7 +3952,7 @@ watch(
         if (tableContainer) {
           // 触发重绘
           tableContainer.style.display = "none";
-          tableContainer.offsetHeight; // 强制重绘
+          void tableContainer.offsetHeight; // 读一下触发强制重绘
           tableContainer.style.display = "";
         }
       });

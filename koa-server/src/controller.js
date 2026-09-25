@@ -1,6 +1,9 @@
 /* eslint-disable */
 const fs = require("fs");
-const router = require("koa-router")();
+// koa-router 已废弃（npm 上标记 deprecated），官方维护的是 @koa/router
+const Router = require("@koa/router");
+
+const router = new Router();
 const {
   baseGetAll,
   baseGetById,
@@ -36,7 +39,10 @@ function addMapping(router, mapping, prefix = "", model = null, f = "", config =
       url = keyArr[1];
       actionName = keyArr[0];
     }
-    const path = (prefix + url.substring(4).trimStart()).trimStart();
+    let path = (prefix + url.substring(4).trimStart()).trimStart();
+    // 去掉结尾的斜杠：@koa/router 15（path-to-regexp 8）对结尾斜杠是严格匹配的，
+    // 注册成 '/account/' 的话请求 /account 会 404。根路径 '/' 保持原样。
+    if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
     const method = url.substring(0, 4).trimEnd();
     actionName = formatActionName(actionName, method, url);
     apiRecordTasks.push(

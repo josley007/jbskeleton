@@ -10,7 +10,7 @@
 #   docker compose build --build-arg NPM_REGISTRY=https://registry.yarnpkg.com
 
 # ---------- 1. 构建后台管理端 ----------
-FROM node:20-alpine AS admin-builder
+FROM node:22-alpine AS admin-builder
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 WORKDIR /build
 
@@ -28,7 +28,7 @@ RUN yarn build
 # bcrypt / sharp 在 glibc 上有官方预编译产物，装上就能用；
 # alpine 是 musl，两个包都得现场编译，要先 apk add python3 make g++ —— 既慢又多一个
 # 「apk 源必须可达」的前提。运行阶段必须和这里同一套 libc，所以下面也用 slim。
-FROM node:20-slim AS server-deps
+FROM node:22-slim AS server-deps
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 WORKDIR /deps
 
@@ -36,7 +36,7 @@ COPY koa-server/package.json koa-server/yarn.lock ./
 RUN yarn config set registry "$NPM_REGISTRY" && yarn install --frozen-lockfile --production --network-timeout 600000
 
 # ---------- 3. 运行 ----------
-FROM node:20-slim
+FROM node:22-slim
 WORKDIR /app
 
 # app.js 据此读取 .env.compose；本镜像不带 env 文件，配置一律由容器环境变量注入

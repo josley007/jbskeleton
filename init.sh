@@ -20,13 +20,13 @@ echo -e "${CYAN}======================================${NC}"
 step "检查运行环境"
 
 if ! command -v node >/dev/null 2>&1; then
-  err "未找到 Node.js，请先安装 20 以上版本: https://nodejs.org/"
+  err "未找到 Node.js，请先安装 22 以上版本: https://nodejs.org/"
   exit 1
 fi
 NODE_VERSION="$(node --version | sed 's/^v//')"
 NODE_MAJOR="${NODE_VERSION%%.*}"
-if [ "$NODE_MAJOR" -lt 20 ]; then
-  err "Node.js 版本为 $NODE_VERSION，需要 20 或更高"
+if [ "$NODE_MAJOR" -lt 22 ]; then
+  err "Node.js 版本为 $NODE_VERSION，需要 22 或更高"
   exit 1
 fi
 ok "Node.js $NODE_VERSION"

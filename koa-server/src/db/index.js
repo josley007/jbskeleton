@@ -3,10 +3,8 @@ const log = require('../../util/log');
 
 const { MONGO_URL } = process.env;
 
-// 连接
-mongoose.connect(MONGO_URL, {
-  useNewUrlParser: true,
-});
+// 连接。mongoose 7 起 useNewUrlParser / useUnifiedTopology 已移除，不用再传
+mongoose.connect(MONGO_URL);
 
 // 连接成功
 mongoose.connection.on('connected', () => {

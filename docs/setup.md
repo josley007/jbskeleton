@@ -2,7 +2,7 @@
 
 ## 环境要求
 
-- Node.js **20+**（推荐用 nvm / nvm-windows 管理）
+- Node.js **22+**（Node 20 已于 2026-04 EOL；@azure/storage-blob 等依赖也已要求 22+）。推荐用 nvm 管理
 - yarn：`npm install -g yarn`
 - MongoDB（本地装或用远程实例都行）
 - Redis：**可选**，配了才启用 token 缓存和 GET 缓存
@@ -90,17 +90,18 @@ docker compose down -v            # 连数据一起删
 
 ```bash
 # 1. 拉不到 docker.io 的基础镜像：先通过镜像源拉下来打上本地 tag
-docker pull docker.m.daocloud.io/library/node:20-alpine
-docker tag  docker.m.daocloud.io/library/node:20-alpine node:20-alpine
-docker pull docker.m.daocloud.io/library/node:20-slim
-docker tag  docker.m.daocloud.io/library/node:20-slim  node:20-slim
+docker pull docker.m.daocloud.io/library/node:22-alpine
+docker tag  docker.m.daocloud.io/library/node:22-alpine node:22-alpine
+docker pull docker.m.daocloud.io/library/node:22-slim
+docker tag  docker.m.daocloud.io/library/node:22-slim  node:22-slim
 
 # 2. npm 源：默认已经是 registry.npmmirror.com，要换官方源
 docker compose build --build-arg NPM_REGISTRY=https://registry.yarnpkg.com
 ```
 
-> 后端镜像用的是 Debian slim 而不是 alpine：`bcrypt` / `sharp` 在 glibc 上有预编译产物，
-> alpine 要现场装 python3/make/g++ 编译，既慢又多一个「apk 源必须可达」的前提。
+> 后端镜像用的是 Debian slim 而不是 alpine：`sharp` 在 glibc 上有官方预编译产物，
+> alpine（musl）则可能要现场编译。密码哈希已经从 `bcrypt`（原生模块）换成
+> `bcryptjs`（纯 JS），所以工具链依赖已经比以前轻很多。
 
 ## 不用 Docker 的话
 

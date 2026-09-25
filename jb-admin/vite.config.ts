@@ -34,9 +34,18 @@ export default defineConfig({
         // 只把「没有别的库依赖它们」的重量级叶子库单独拆出来（表格导出相关），
         // 首屏不会加载它们。刻意不去拆 vue / element-plus / fast-crud ——
         // fast-crud 的 ui-element 包着 element-plus，硬拆容易踩到初始化顺序问题。
-        manualChunks: {
-          'vendor-sheet': ['xlsx', 'exceljs'],
-          'vendor-json-view': ['vue-json-pretty']
+        //
+        // Vite 8 起底层换成 Rolldown，manualChunks 只接受函数形式，对象形式会直接报
+        // "manualChunks is not a function"。
+        manualChunks(id: string) {
+          const p = id.split('\\').join('/')
+          if (p.includes('/node_modules/xlsx/') || p.includes('/node_modules/exceljs/')) {
+            return 'vendor-sheet'
+          }
+          if (p.includes('/node_modules/vue-json-pretty/')) {
+            return 'vendor-json-view'
+          }
+          return undefined
         }
       }
     }

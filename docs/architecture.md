@@ -142,9 +142,9 @@ jb-admin/
 一体化 Docker 镜像（根目录 `Dockerfile` 三阶段）：
 
 ```
-1. admin-builder  node:20-alpine   yarn install + yarn build  ->  dist/
-2. server-deps    node:20-slim     yarn install --production  ->  node_modules/
-3. runtime        node:20-slim     koa-server/ + dist -> public/admin
+1. admin-builder  node:22-alpine   yarn install + yarn build  ->  dist/
+2. server-deps    node:22-slim     yarn install --production  ->  node_modules/
+3. runtime        node:22-slim     koa-server/ + dist -> public/admin
                                    CMD ["node", "app.js"]
 ```
 

@@ -160,7 +160,7 @@ module.exports = {
             updatedAt: Date.now(),
           },
           {
-            new: true,
+            returnDocument: 'after',
           },
         ).exec()));
         ctx.success(body.length);
@@ -178,7 +178,7 @@ module.exports = {
             updatedAt: Date.now(),
           },
           {
-            new: true,
+            returnDocument: 'after',
           },
         );
         ctx.success(record);

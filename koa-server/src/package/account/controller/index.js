@@ -51,7 +51,7 @@ async function getSelfInfo(ctx) {
   }
 
   // 更新用户最后活跃时间
-  await Model.findByIdAndUpdate(_id, { lastActiveDate: new Date() }, { new: true });
+  await Model.findByIdAndUpdate(_id, { lastActiveDate: new Date() }, { returnDocument: 'after' });
 
   const _new_userinfo = await Model.findById(_id);
 
@@ -78,7 +78,7 @@ async function updateSelf(ctx) {
     ctx.error(400, '没有需要更新的字段');
     return;
   }
-  const result = await Model.findByIdAndUpdate(_id, data, { new: true });
+  const result = await Model.findByIdAndUpdate(_id, data, { returnDocument: 'after' });
   ctx.success(result);
 }
 
