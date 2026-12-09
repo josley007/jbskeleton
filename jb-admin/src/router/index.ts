@@ -49,7 +49,8 @@ const router = createRouter({
   ]
 })
 
-router.afterEach((to: any) => {
+router.afterEach((to: any, _from, failure) => {
+  if (failure) return
   const pageStore = usePageStore()
   pageStore.open(to)
 })

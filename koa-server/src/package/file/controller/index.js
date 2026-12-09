@@ -4,9 +4,11 @@ const Model = require('../model');
 const log = require('../../../../util/log');
 
 async function upload(ctx, next) {
-  const { file } = ctx.request.files;
+  const file = ctx.request.files?.file;
+  if (!file || Array.isArray(file)) return ctx.error(400, '请选择一个文件');
   const { isImg, type = 'local' } = ctx.query;
-  const uploader = new Uploader({ file });
+  const asAttachment = type === 'local' && ctx.query.asAttachment === '1';
+  const uploader = new Uploader({ file, asAttachment });
   if (isImg) {
     const isValidImg = uploader.isAssetTypeInImage();
     if (!isValidImg) {
@@ -14,33 +16,18 @@ async function upload(ctx, next) {
       return;
     }
   }
-  let fileValue = '';
-  if (type === 'local') {
-    const result = await uploader.exec().catch((err) => {
-      log.error(err);
-      ctx.error(400, err);
-    });
-    fileValue = result.fileValue;
+  try {
+    let fileValue;
+    if (type === 'local') fileValue = (await uploader.exec()).fileValue;
+    else if (type === 'cos') fileValue = await uploader.cosUpload();
+    else if (type === 'azure') fileValue = await uploader.azureUpload();
+    else return ctx.error(400, '未知存储类型');
+    await Model.create({ fileName: file.originalFilename, fileValue, user: ctx.user._id });
     ctx.success(fileValue);
-  } else if (type === 'cos') {
-    fileValue = await uploader.cosUpload().catch((err) => {
-      log.error(err);
-      ctx.error(400, err);
-    });
-    ctx.success(fileValue);
-  } else if (type === 'azure') {
-    fileValue = await uploader.azureUpload().catch((err) => {
-      log.error(err);
-      ctx.error(400, err);
-    });
-    ctx.success(fileValue);
+  } catch (error) {
+    log.error(error);
+    ctx.error(400, '文件上传失败');
   }
-  const model = new Model({
-    fileName: file.name,
-    fileValue,
-    user: ctx.user._id,
-  });
-  model.save();
 }
 
 async function getByKey(ctx, next) {

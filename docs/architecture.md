@@ -84,8 +84,8 @@ koa-server/
 { "data": { ... }, "code": 200, "message": undefined }
 // 失败（HTTP 状态码仍然是 200）
 { "data": null, "code": 400, "message": "库存不足" }
-// 鉴权中间件的 401/403 用的字段是 msg
-{ "code": 401, "msg": "Login expired, please login again" }
+// 鉴权中间件的 401/403 也走 ctx.error，字段是 message
+{ "data": null, "code": 401, "message": "Login expired, please login again" }
 ```
 
 列表：
@@ -111,7 +111,7 @@ jb-admin/
 │   ├── stores/               # Pinia：user / page / dict / layout / common
 │   ├── plugin/request/       # axios 实例 + 拦截器 + baseAdd/baseEdit/baseDel/baseGet/basePage
 │   ├── dict/index.ts         # 全局字典定义
-│   ├── components/           # JbUpload / JbExcel / GalleryUpload / NotificationDrawer
+│   ├── components/           # JbUpload / JbExcel / NotificationDrawer
 │   └── libs/                 # cookies / localStorage(lowdb) / log 等工具
 ```
 

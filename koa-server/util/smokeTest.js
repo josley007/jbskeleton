@@ -87,7 +87,7 @@ async function main() {
 
   // ============ 登录与鉴权 ============
   group('登录与鉴权');
-  let j = await POST('/login', { username: 'admin', password: 'Sharing2@' }, { token: '' });
+  let j = await POST('/login', { username: 'admin', password: process.env.ADMIN_PASSWORD || 'JbAdmin@2026' }, { token: '' });
   TOKEN = j.data && j.data.token;
   check('admin 登录成功', j.code === 200 && !!TOKEN, j.code === 200 ? '' : JSON.stringify(j));
   if (!TOKEN) return;

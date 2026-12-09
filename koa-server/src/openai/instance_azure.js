@@ -14,7 +14,7 @@ const ENDPOINT = process.env.AZURE_OPENAI_API_ENDPOINT;
 const API_KEY = process.env.AZURE_OPENAI_API_KEY;
 const API_VERSION = process.env.AZURE_OPENAI_API_VERSION;
 const API_DEPLOYMENT = process.env.AZURE_OPENAI_API_DEPLOYMENT;
-const PROXY_URL = 'http://localhost:7890';
+const PROXY_URL = process.env.HTTPS_PROXY || process.env.HTTP_PROXY || '';
 const TIME_OUT = 60000;
 
 const options = {
@@ -25,7 +25,7 @@ const options = {
   timeout: TIME_OUT,
 };
 
-if (process.env.NODE_ENV === 'development') {
+if (PROXY_URL) {
   options.httpAgent = new HttpsProxyAgent(PROXY_URL);
 }
 

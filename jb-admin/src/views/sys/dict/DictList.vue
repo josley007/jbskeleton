@@ -1,36 +1,27 @@
 <template>
-    <div class="view dict">
-        <div class="card">
-            <div class="card-title">{{ title }}</div>
-            <fs-crud ref="crudRef" v-bind="crudBinding"></fs-crud>
-        </div>
-    </div>
+  <JbPage title="字典管理">
+    <fs-crud ref="crudRef" v-bind="crudBinding">
+      <template #cell_label="{ row }">
+        <router-link class="record-link" :to="{ name: 'SystemDictionaryDetail', params: { id: row._id } }">
+          {{ row.label || row.value }}
+        </router-link>
+      </template>
+    </fs-crud>
+  </JbPage>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { useFs } from "@fast-crud/fast-crud";
-import createCrudOptions from "./crud";
+import { onMounted } from 'vue'
+import { useFs } from '@fast-crud/fast-crud'
+import JbPage from '@/components/JbPage.vue'
+import createCrudOptions from './crud'
 
-const title = ref("字典管理");
-
-const context: any = {};
-
-const { crudRef, crudBinding, crudExpose } = useFs({ createCrudOptions, context });
-
-onMounted(() => {
-    crudExpose.doRefresh();
-});
-
+defineOptions({ name: 'SystemDictionary' })
+const { crudRef, crudBinding, crudExpose } = useFs({ createCrudOptions, context: {} })
+onMounted(() => crudExpose.doRefresh())
 </script>
 
-<style scoped lang="less">
-.dict {
-    width: 100%;
-    height: 100%;
-
-    .card {
-        height: 100%
-    }
-}
+<style scoped>
+.record-link { color: var(--el-color-primary); text-decoration: none; }
+.record-link:hover, .record-link:focus-visible { text-decoration: underline; }
 </style>

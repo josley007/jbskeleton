@@ -1,230 +1,54 @@
 <template>
-  <div class="side_menu">
-    <el-menu
-      :collapse="collapse"
-      class="elmenu"
-      size="mini"
-      :router="true"
-      :text-color="textColor"
-      :active-text-color="activeTextColor"
-      :background-color="backgroundColor"
-    >
-      <template v-for="(item, index1) in sideMenu" :key="index1">
-        <el-sub-menu
-          class="menu-item"
-          v-if="item.child"
-          :key="`${item.title}-${index1}-s`"
-          :index="`${item.title}-${index1}-s`"
-        >
-          <template #title>
-            <el-icon v-if="item.icon">
-              <component :is="item.icon" />
-            </el-icon>
-            <span>{{ item.title }}</span>
-          </template>
-          <el-menu-item
-            v-for="(child, index2) in item.child"
-            :key="`${item.title}-${index1}-${index2}`"
-            :class="currentPage === child.url ? 'active' : ''"
-            :disabled="child.disabled"
-            :route="child.url"
-            @click="onMenuClick(child)"
-          >
-            <el-icon v-if="child.icon">
-              <component :is="child.icon" />
-            </el-icon>
-            <span>{{ child.title }}</span>
-          </el-menu-item>
-        </el-sub-menu>
-        <el-menu-item
-          class="menu-item"
-          :class="currentPage === item.url ? 'active' : ''"
-          :route="item.url"
-          v-else
-          :key="`${item.title}-${index1}`"
-          :disabled="item.disabled"
-          @click="onMenuClick(item)"
-        >
-          <el-icon v-if="item.icon">
-            <component :is="item.icon" />
-          </el-icon>
-          <span>{{ item.title }}</span>
-        </el-menu-item>
-      </template>
-    </el-menu>
-    <div class="footer">
-      <el-button type="primary" @click="onCollapse" size="small" class="collapse-btn">
-        <el-icon size="24">
-          <ArrowRight v-if="collapse" />
-          <ArrowLeft v-else />
-        </el-icon>
-      </el-button>
-    </div>
+  <div class="rail" :class="{ compact }">
+    <RouterLink to="/index" class="brand" :aria-label="layout.title" @click="emit('navigate')">
+      <span class="brand-mark"><el-icon><Grid /></el-icon></span>
+      <strong v-if="!compact">{{ layout.title }}</strong>
+    </RouterLink>
+    <nav aria-label="工作台导航">
+      <section v-for="group in layout.menu" :key="group.title">
+        <h2 v-if="group.child && !compact">{{ group.title }}</h2>
+        <template v-for="item in group.child || [group]" :key="item.url || item.title">
+          <RouterLink v-if="item.url && !item.disabled" :to="item.url" :title="item.title" :aria-label="item.title"
+            :aria-current="matches(item.url) ? 'location' : undefined" @click="emit('navigate')">
+            <el-icon><component :is="icons[item.icon || ''] || Document" /></el-icon><span v-if="!compact">{{ item.title }}</span>
+          </RouterLink>
+          <span v-else class="unavailable" :title="item.title" aria-disabled="true">{{ compact ? '·' : item.title }}</span>
+        </template>
+      </section>
+    </nav>
+    <button class="toggle" :aria-label="toggleTitle" @click="mobile ? emit('navigate') : layout.toggleCollapse()">
+      <el-icon><ArrowRight v-if="compact" /><ArrowLeft v-else /></el-icon><span v-if="!compact">{{ toggleTitle }}</span>
+    </button>
   </div>
 </template>
-
 <script setup lang="ts">
-import { computed, ref, type ComputedRef } from 'vue'
-import { useRouter } from 'vue-router'
-import { useLayoutStore } from '../../stores/layout'
-import { type MenuItem } from '../../menu'
-import { useDark } from '@vueuse/core'
-import {
-  ArrowLeft,
-  ArrowRight,
-} from '@element-plus/icons-vue'
-
-const layoutStore = useLayoutStore()
-const router = useRouter()
-const isDark = useDark()
-
-const sideMenu: ComputedRef<Array<MenuItem>> = computed(() => layoutStore.sideMenu || [])
-const currentPage = computed(() => router.currentRoute.value.path)
-const collapse = computed(() => layoutStore.collapsed)
-
-// 主题相关的计算属性
-const textColor = computed(() => isDark.value ? 'rgba(255, 255, 255, 0.85)' : 'rgba(0, 0, 0, 0.85)')
-const activeTextColor = computed(() => isDark.value ? '#00c8ff' : '#34B7EB')
-const backgroundColor = computed(() => isDark.value ? '#0a0a0a' : '#f5f7fa')
-
-function onMenuClick(item: MenuItem) {
-    if (!item.url) {
-        return
-    }
-    router.push(item.url)
-}
-
-function onCollapse() {
-    layoutStore.toggleCollapse()
-}
+import { computed, type Component } from 'vue'
+import { useRoute } from 'vue-router'
+import { ArrowLeft, ArrowRight, Document, Files, Grid, House, Key, Menu, Notebook, User, UserFilled, Setting } from '@element-plus/icons-vue'
+import { useLayoutStore } from '@/stores/layout'
+const props = defineProps<{ mobile?: boolean }>()
+const emit = defineEmits<{ navigate: [] }>()
+const route = useRoute()
+const layout = useLayoutStore()
+const compact = computed(() => !props.mobile && layout.collapsed)
+const toggleTitle = computed(() => props.mobile ? '关闭导航' : compact.value ? '展开导航' : '收起导航')
+const icons: Record<string, Component> = { Document, Files, House, Key, Menu, Notebook, User, UserFilled, Setting }
+function matches(url: string) { return route.path === url || route.path.startsWith(url + '/') }
 </script>
-
-<style scoped lang="less">
-.side_menu {
-  flex: none;
-  height: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
-  background: @bg-color;
-  flex-direction: column;
-  box-sizing: border-box;
-  display: flex;
-  border-right: 1px solid var(--border-color);
-
-  .elmenu {
-    flex: 1;
-    background-color: transparent;
-    border-right: none;
-    user-select: none;
-    transition: all 0.3s ease;
-
-    :deep(.el-menu-item) {
-      height: 40px;
-      background: transparent;
-      transition: @transition-base;
-      color: @text-color-secondary;
-
-      &:hover {
-        background-color: @gradient-start;
-        color: var(--menu-text-hover);
-      }
-    }
-
-    :deep(.is-opened) {
-      .el-sub-menu__title {
-        color: @text-color-secondary;
-        background: rgba(0, 200, 255, 0.05);
-        backdrop-filter: blur(10px);
-        z-index: 99999;
-
-        &:hover {
-          background-color: @gradient-start;
-          color: var(--menu-text-hover);
-        }
-      }
-    }
-
-    .el-menu--inline {
-      backdrop-filter: blur(10px);
-
-      li {
-        margin-right: -1px;
-
-        &:last-child {
-          border-bottom: 1px solid @border-color-base;
-        }
-      }
-    }
-
-    :deep(.el-menu--inline) {
-      backdrop-filter: blur(10px);
-    }
-
-    :deep(.el-sub-menu__title) {
-      height: 40px;
-      transition: @transition-base;
-      color: @text-color-secondary;
-
-      &:hover {
-        background-color: rgba(0, 200, 255, 0.1);
-        color: var(--menu-text-hover);
-      }
-    }
-
-    .active {
-      background: linear-gradient(to right, @gradient-start, @gradient-end);
-      color: var(--menu-text-hover);
-      position: relative;
-
-      &::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: unset;
-        bottom: 0;
-        width: 3px;
-        background: @primary-color;
-        box-shadow: 0 0 10px @primary-color;
-        border: none;
-        border-top-right-radius: 3px;
-        border-bottom-right-radius: 3px;
-      }
-
-      &:hover {
-        background: linear-gradient(to right, @gradient-start, @gradient-end);
-      }
-    }
-  }
-
-  &::-webkit-scrollbar {
-    width: 4px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: @border-color-base;
-    border-radius: 2px;
-
-    &:hover {
-      background: @text-color-secondary;
-    }
-  }
-
-  .footer {
-    width: 100%;
-    height: 40px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    overflow: hidden;
-    .collapse-btn {
-      width: 100%;
-      height: 40px;
-      border-radius: 0;
-      border: none;
-      padding: 0;
-      margin: 0;
-    }
-  }
-}
+<style scoped>
+.rail { height: 100%; display:flex; flex-direction:column; background:var(--rail-bg); border-right:1px solid var(--rail-line); }
+.brand { display:flex; align-items:center; gap:10px; min-height:58px; padding:0 12px; color:var(--heading-color); white-space:nowrap; }
+.brand strong { font-size:14px; font-weight:650; overflow:hidden; text-overflow:ellipsis; }
+.brand-mark { flex:none; display:grid; place-items:center; width:30px; height:30px; border-radius:10px; color:white; background:linear-gradient(140deg,#8875e9,#5341b8); }
+nav { flex:1; overflow:auto; min-height:0; padding:3px 9px 12px; }
+section + section { margin-top:15px; }
+h2 { font-size:12px; color:var(--rail-muted); margin:4px 9px; }
+nav a, .unavailable { display:flex; align-items:center; gap:8px; min-height:33px; margin:2px 0; padding:4px 9px; border-radius:10px; color:var(--rail-text); font-size:13px; }
+nav a:hover, .toggle:hover { color:var(--rail-active); background:var(--rail-hover); }
+nav a[aria-current] { color:var(--rail-active); background:var(--rail-selected); box-shadow:0 1px 4px var(--shadow-color); }
+nav a[aria-current] span { font-weight:600; }
+.unavailable { opacity:.55; }
+.toggle { display:flex; align-items:center; justify-content:center; gap:8px; height:40px; border:0; border-top:1px solid var(--rail-line); background:transparent; color:var(--rail-text); cursor:pointer; }
+.compact nav { padding-inline:5px; }
+.compact .brand, .compact nav a { padding-inline:0; justify-content:center; }
 </style>

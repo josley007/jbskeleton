@@ -9,7 +9,7 @@ description: 用 jbskeleton 起一个新项目时使用——复制脚手架、�
 
 ```bash
 # Windows PowerShell
-robocopy D:\code\josley\jbskeleton D:\code\<新项目名> /E /XD node_modules dist .git logs tasks
+robocopy D:\code\josley\jbskeleton D:\code\<新项目名> /E /XD node_modules dist .git logs cert tasks
 ```
 
 `node_modules`、`dist`、`logs`、`.git` 都不要带过去。`docs/`、`.claude/`、`CLAUDE.md` 要带上——
@@ -61,10 +61,10 @@ Node 22+，用 yarn。装得慢就 `yarn config set registry https://registry.np
 | 路径 | 处理 |
 |---|---|
 | `src/package/miniapp-disable/` | 小程序登录 + 支付的参考实现，默认不注册。**启用前要先自己建 `mp_user` 和 `order` 模块**（它依赖的模型脚手架里没有）；不做小程序就整个删 |
-| `src/package/form/` | 动态表单 + PDF 导出。不用就删，**同时删 `util/pdfmake/`（约 98MB）** |
+| `src/package/form/` | 动态表单 + PDF 导出。不用就删，**同时删 `util/pdfmake/`（约 46MB，大头是中文字体）** |
 | `src/openai/` | 不接 AI 就删 |
 | `src/localization/` | 不做多语言可以留着不管，开销很小 |
-| `cert/` | 微信支付证书目录，用不到就删 |
+| `cert/` | 空的微信支付证书占位。启用小程序支付前换成自己的 `apiclient_cert.p12`，用不到就删 |
 | `src/package/dict/` `log/` `file/` `account/` `role/` `right/` `api/` `token/` `home/` | **保留**，是系统底座 |
 
 ### 前端
@@ -73,19 +73,17 @@ Node 22+，用 yarn。装得慢就 `yarn config set registry https://registry.np
 |---|---|
 | `src/views/example/` + `src/router/example.ts` + 菜单里的「功能示例」 | 不用「在线表格」就删 |
 | `src/dict/index.ts` | 把 `activityStatusDict` / `accountStatusDict` 之外的枚举换成本项目的 |
-| `src/assets/alcha.png` | 换成本项目 logo |
+| `src/layout/components/AppMenu.vue` | 顶栏标题读 `VITE_APP_TITLE`，不用改死字符串 |
 | `src/libs/externalApi.ts` | 只被「在线表格」的 API 选项功能用到，不用 JbExcel 就可以连组件一起删 |
 
 删之前先 `grep` 一遍引用，别删出编译错误。
 
 ## 5. 定角色和初始账号
 
-1. **角色集合**：默认是 `admin` / `user`，定义在两个必须同步改的地方 ——
-   `koa-server/src/package/account/model/index.js` 里 `role` 字段的 enum，
-   和 `koa-server/src/package/home/controller/index.js` 顶部的 `LOGIN_ALLOWED_ROLES`。
-   两边对不上就会出现「账号角色错误」登不进去。
-   角色的接口权限在 `Role` 表的 `permission` 字段（`read`/`create`/`update`/`delete`）。
-2. **默认管理员密码**：首次启动自动建 `admin` / `Sharing2@`（`util/initDbData.js`）。
+1. **角色集合**：`Role` 表是唯一来源，`Account.role` 存的是 `Role.name`，模型上没有 enum，代码里也没有角色白名单。
+   加角色在后台「角色管理」新建即可。能不能进后台看 `canLoginAdmin`。
+   接口权限在 `Role.permission`（`read`/`create`/`update`/`delete`）。
+2. **默认管理员密码**：首次启动自动建 `admin` / `JbAdmin@2026`（`util/initDbData.js`，可用 `ADMIN_PASSWORD` 覆盖）。
    登录后立刻改密码；对外项目直接改这个初始值。
 
 ## 6. 起服务验证
@@ -95,7 +93,7 @@ cd koa-server && yarn dev      # 看到 "Server started at port ===> 16000" 和 
 cd jb-admin  && yarn dev       # 打开 http://localhost:5173/admin/
 ```
 
-用 `admin` / `Sharing2@` 登录，进「系统管理 → 用户管理」能出列表就算通了。
+用 `admin` / `JbAdmin@2026` 登录，进「系统管理 → 用户管理」能出列表就算通了。
 
 > 这两条命令是**给用户跑的**。agent 自己不要长跑 dev server；需要验证时让用户跑，
 > 或者放后台并及时结束。

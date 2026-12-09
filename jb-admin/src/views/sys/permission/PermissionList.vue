@@ -1,8 +1,7 @@
 <template>
-  <div class="view permission-list">
-    <div class="card">
-      <div class="card-title">{{ title }}</div>
+  <JbPage :title="title">
 
+      <div class="permission-list">
       <el-alert type="info" :closable="false" show-icon class="tip">
         <template #title>
           接口的访问级别有三档：<b>匿名可访问</b>（谁都能调）、<b>登录即可</b>（新接口的默认值）、
@@ -20,10 +19,11 @@
         </el-tab-pane>
       </el-tabs>
     </div>
-  </div>
+  </JbPage>
 </template>
 
 <script setup lang="ts">
+import JbPage from "@/components/JbPage.vue";
 import { ref, onMounted } from 'vue'
 import { usePageStore } from '@/stores/page'
 import { useFs } from '@fast-crud/fast-crud'
@@ -63,11 +63,9 @@ onMounted(() => {
   width: 100%;
   height: 100%;
 
-  .card {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
+  display:flex;
+  flex-direction:column;
+  padding:10px;
 
   .tip {
     margin-bottom: 8px;

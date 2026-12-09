@@ -54,6 +54,13 @@ export const systemRoutes = [
     component: async () => await import('@/views/sys/dict/DictList.vue')
   },
   {
+    path: '/system/dictionary/:id',
+    name: 'SystemDictionaryDetail',
+    props: true,
+    meta: { title: '字典详情', auth: true },
+    component: async () => await import('@/views/sys/dict/DictView.vue')
+  },
+  {
     path: '/system/logs',
     name: 'SystemLogs',
     meta: {

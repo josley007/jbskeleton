@@ -1,183 +1,50 @@
 <template>
-  <div class="view index-view flex">
-    <div class="content pr-10">
-      <div class="banner card">
-        <div class="card-content">JB ADMIN V3</div>
-      </div>
-      <div class="charts card mt-10">
-        <div class="card-head flex">
-          全局搜索
-          <div class="spacer"></div>
-          <div class="flex">
-            <el-input
-              v-model="searchParam"
-              size="small"
-              class="mr-10"
-              style="width: 400px"
-              placeholder="订单号"
-            ></el-input>
-            <el-button type="primary" size="small">查询</el-button>
+  <JbPage title="工作台" panels>
+    <div class="home-grid">
+      <section class="work-panel">
+        <h2><el-icon><Grid /></el-icon>工作入口</h2>
+        <article v-for="group in groups" :key="group.title">
+          <h3>{{ group.title }}</h3>
+          <div class="links">
+            <RouterLink v-for="item in group.child" :key="item.url" :to="item.url!">{{ item.title }}<el-icon><ArrowRight /></el-icon></RouterLink>
           </div>
+        </article>
+      </section>
+      <section class="work-panel">
+        <h2><el-icon><Clock /></el-icon>已打开页面</h2>
+        <div class="links history">
+          <RouterLink v-for="page in history" :key="page.fullPath" :to="page.fullPath">{{ page.title || page.meta.title }}<el-icon><ArrowRight /></el-icon></RouterLink>
+          <p v-if="!history.length">打开业务页面后，可在这里继续处理。</p>
         </div>
-        <div class="divider mb-10"></div>
-        <div class="card-content flex"></div>
-      </div>
-      <div class="todo card mt-10">
-        <div class="card-head">待办事项</div>
-        <div class="card-content">
-          <el-tabs v-model="activeTab" class="tabs" @tab-click="onTabClick">
-            <el-tab-pane v-for="tab in todoTabs" :key="tab" :label="tab" :name="tab">
-              <div class="todo-list">
-                <el-checkbox-group v-model="todoList" v-if="todoList.length">
-                  <el-checkbox v-for="item in todoList" :key="item" :label="item">{{
-                    item
-                  }}</el-checkbox>
-                </el-checkbox-group>
-                <el-empty v-else></el-empty>
-              </div>
-            </el-tab-pane>
-          </el-tabs>
-        </div>
-      </div>
+      </section>
+      <section class="work-panel calendar"><h2><el-icon><Calendar /></el-icon>工作日历</h2>
+        <vc-calendar borderless expanded trim-weeks :is-dark="layout.isDark" :attributes="calendarAttributes" />
+      </section>
     </div>
-    <div class="side">
-      <div class="calendar card">
-        <div class="card-head">工作日历</div>
-        <vc-calendar
-          ref="vCalendar"
-          style="width: 100%"
-          :attributes="calendarAttributes"
-          borderless
-          title-position="left"
-          :show-iso-weeknumbers="true"
-          :trim-weeks="true"
-          timezone="Asia/Shanghai"
-          :is-dark="isDark"
-          color="grey"
-        >
-        </vc-calendar>
-      </div>
-      <log-card />
-    </div>
-  </div>
+  </JbPage>
 </template>
-
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import type { TabsPaneContext } from "element-plus";
-import LogCard from "./components/LogCard.vue";
-import { useDark } from '@vueuse/core'
-
-const isDark = useDark()
-
-const todoTabs = ["全部", "待办事项", "已办事项", "已完成事项"];
-const searchParam = ref("");
-
-const vCalendar = ref();
-
-const todoList = ref([]);
-
-const activeTab = ref("全部");
-
-
-const calendarAttributes = ref([
-  {
-    key: "today",
-    label: "今天",
-    color: "red",
-    highlight: {
-      color: "blue",
-      fillMode: "outline",
-    },
-    dates: new Date(),
-  },
-  {
-    key: "notifications",
-    borderless: true,
-    color: "blue",
-    titlePosition: "left",
-    dot: "blue",
-    dates: [new Date(2023, 11, 1), new Date(2023, 11, 2), new Date(2023, 11, 3)],
-    popover: {
-      label: "Notifications",
-      visibility: "focus",
-    },
-  },
-]);
-
-function moveDateTo() {
-  vCalendar.value = new Date();
-}
-
-function onTabClick(tab: TabsPaneContext, event: Event) {}
-
-onMounted(() => {
-  moveDateTo();
-});
+import { computed } from 'vue'
+import { Grid, Clock, Calendar, ArrowRight } from '@element-plus/icons-vue'
+import JbPage from '@/components/JbPage.vue'
+import { useLayoutStore } from '@/stores/layout'
+import { usePageStore } from '@/stores/page'
+const layout = useLayoutStore()
+const pages = usePageStore()
+const groups = computed(() => layout.menu.map(group => ({ ...group, child: group.child?.filter(item => item.url && !item.disabled) })).filter(group => group.child?.length))
+const history = computed(() => pages.opened.filter(page => page.fullPath !== '/index').slice().reverse())
+const calendarAttributes = [{ key:'today', dates:new Date(), highlight:{ color:'purple', fillMode:'light' } }]
 </script>
-
-<style scoped lang="less">
-.card {
-  padding: 10px;
-}
-
-.index-view {
-  .content {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-
-    .banner {
-      flex: none;
-      width: 100%;
-      font-size: 36px;
-      font-weight: bold;
-      text-align: center;
-      line-height: 90px;
-    }
-
-    .filter {
-      flex: none;
-    }
-
-    .charts {
-      flex-wrap: wrap;
-
-      .line {
-        height: 200px;
-        width: 300px;
-      }
-
-      .pie {
-        height: 200px;
-        width: 200px;
-        flex: 1;
-      }
-    }
-
-    .todo {
-      height: 300px;
-      flex: 1;
-
-      .card-content {
-        overflow: hidden;
-      }
-    }
-  }
-
-  .side {
-    width: 300px;
-    flex: none;
-    display: flex;
-    flex-direction: column;
-
-    .calendar {
-    }
-
-    .changes {
-      flex: 1;
-      height: 100px;
-    }
-  }
-}
+<style scoped>
+.home-grid { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(240px,1fr); align-items:start; gap:12px; }
+.calendar { grid-column:2; }
+article + article { margin-top:14px; }
+h3, p { font-size:12px; color:var(--el-text-color-secondary); }
+h3 { margin:0 0 5px; }
+.links { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr)); gap:6px; }
+.links a { display:flex; align-items:center; justify-content:space-between; padding:8px 10px; color:var(--el-text-color-primary); border:1px solid var(--el-border-color-light); border-radius:9px; }
+.links a:hover { background:var(--el-color-primary-light-9); color:var(--el-color-primary); }
+.links a .el-icon { color:var(--el-text-color-secondary); }
+.history { grid-template-columns:1fr; max-height:240px; overflow:auto; }
+@media(max-width:840px) { .home-grid { grid-template-columns:minmax(0,1fr); } .calendar { grid-column:auto; } }
 </style>

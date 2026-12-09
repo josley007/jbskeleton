@@ -103,6 +103,7 @@ export const usePageStore = defineStore('page', () => {
     }
     const _opened = opened.value
     const index = _opened.findIndex((item) => item.fullPath === fullPath)
+    if (index < 0) return
     const page = _opened[index]
     page.title = title
     _opened.splice(index, 1, page)
@@ -172,78 +173,28 @@ export const usePageStore = defineStore('page', () => {
     current.value = fullPath
   }
 
-  function close(fullPath?: string) {
-    if (!fullPath) fullPath = current.value
-    let newPage = opened.value[0]
-    const isCurrent = current.value === fullPath
-    if (isCurrent) {
-      const len = opened.value.length
-      for (let i = 1; i < len; i++) {
-        if (opened.value[i].fullPath === fullPath) {
-          if (i < len - 1) {
-            newPage = opened.value[i + 1]
-          } else {
-            newPage = opened.value[i - 1]
-          }
-          break
-        }
-      }
+  async function close(fullPath = current.value) {
+    const index = opened.value.findIndex(page => page.fullPath === fullPath)
+    if (index <= 0) return
+    if (router.currentRoute.value.fullPath === fullPath) {
+      const next = opened.value[index + 1] || opened.value[index - 1]
+      if (await router.push(next.fullPath)) return
     }
-    const index = opened.value.findIndex((page) => page.fullPath === fullPath);
-    const page = opened.value[index]
-    if (index >= 0) {
-      opened.value.splice(index, 1)
-    }
-    keepAliveRemove(page.name)
+    opened.value = opened.value.filter(page => page.fullPath !== fullPath)
+    keepAliveRefresh()
     opened2db()
-    if (isCurrent) {
-      const { fullPath } = newPage
-      router.push(fullPath)
-    }
+  }
+
+  async function closeOther(fullPath: string) {
+    if (!opened.value.some(page => page.fullPath === fullPath)) return
+    if (router.currentRoute.value.fullPath !== fullPath && await router.push(fullPath)) return
+    opened.value = opened.value.filter((page, index) => index === 0 || page.fullPath === fullPath)
+    keepAliveRefresh()
+    opened2db()
   }
 
   function closeAll() {
-    opened.value.splice(1)
-    keepAlive.value = []
-    opened2db()
-    // 关闭所有的标签页后需要判断是否为首页
-    if (router.currentRoute.value.fullPath !== '/') {
-      router.push('/')
-    }
-  }
-
-  function closeOther(fullPath: string) {
-    const pageAim = opened.value.find((page) => page.fullPath === fullPath)
-    if (!pageAim) return
-    let currentIndex = 0
-    opened.value.forEach((p, index) => {
-      if (p.fullPath === fullPath) {
-        currentIndex = index
-      }
-    })
-    if (currentIndex === 0) {
-      opened.value.splice(1).forEach((page) => {
-        if (isKeepAlive(page)) {
-          keepAliveRemove(page.name)
-        }
-      })
-    } else {
-      opened.value.splice(currentIndex + 1).forEach((page) => {
-        if (isKeepAlive(page)) {
-          keepAliveRemove(page.name)
-        }
-      })
-      opened.value.splice(1, currentIndex - 1).forEach((page) => {
-        if (isKeepAlive(page)) {
-          keepAliveRemove(page.name)
-        }
-      })
-      current.value = fullPath
-      if (router.currentRoute.value.fullPath !== fullPath) {
-        router.push(fullPath)
-      }
-      opened2db()
-    }
+    if (opened.value.length) return closeOther(opened.value[0].fullPath)
   }
 
   function isKeepAlive(data: Page) {
@@ -252,13 +203,6 @@ export const usePageStore = defineStore('page', () => {
 
   function keepAliveRefresh() {
     keepAlive.value = opened.value.filter(isKeepAlive).map((e) => e.name)
-  }
-
-  function keepAliveRemove(name: string) {
-    const index = keepAlive.value.findIndex((keepAliveName) => keepAliveName === name)
-    if (index >= 0) {
-      keepAlive.value.splice(index, 1)
-    }
   }
 
   function init(routes: any[]) {

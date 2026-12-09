@@ -1,7 +1,8 @@
 // 配置不需要token验证的接口路径
 const accepts = {
   GET: [],
-  POST: ['/miniapp/paymentnotify', '/login', '/register', '/file'],
+  // /register、/file 必须登录。register 只允许 admin，文件上传不能匿名。
+  POST: ['/miniapp/paymentnotify', '/login'],
   PUT: [],
   DELETE: [],
 };

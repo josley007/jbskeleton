@@ -1,4 +1,6 @@
 const fs = require('fs');
+const { randomUUID } = require('node:crypto');
+const { pipeline } = require('node:stream/promises');
 const path = require('path');
 const sharp = require('sharp');
 const log = require('../log');
@@ -8,13 +10,14 @@ const fileLinkPrefix = process.env.PUBLIC_URL || '';
 
 class upload {
   constructor({
-    file, topDirName = '', fileType = '', compressImage = true,
+    file, topDirName = '', fileType = '', compressImage = true, asAttachment = false,
   }) {
     this.file = file;
     this.filePath = file.filepath;
     this.fileType = fileType;
-    this.topDirName = topDirName || this.getType();
-    this.compressImage = compressImage;
+    this.asAttachment = asAttachment;
+    this.topDirName = asAttachment ? 'attachments' : topDirName || this.getType();
+    this.compressImage = compressImage && !asAttachment;
     this.getYYmm();
   }
 
@@ -35,11 +38,8 @@ class upload {
   }
 
   getType() {
-    const filename = this.file.originalFilename;
-    const index1 = filename.lastIndexOf('.');
-    const index2 = filename.length;
-    const type = filename.substring(index1 + 1, index2);
-    return type;
+    const ext = path.extname(this.file.originalFilename || '').slice(1);
+    return /^[a-z0-9]+$/i.test(ext) ? ext : 'bin';
   }
 
   handleFileDir() {
@@ -56,42 +56,21 @@ class upload {
 
   // save file locally
   async exec() {
-    return new Promise((resolve, reject) => {
-      const { file } = this;
-      if (!file) {
-        reject('File not exist');
-        return;
-      }
-      if (this.fileType && this.fileType !== this.getType()) {
-        reject('File type invalid');
-        return;
-      }
-      this.fileType = this.getType();
-      if (!this.topDirName) this.topDirName = this.fileType;
-      const filename = `${new Date().valueOf()}.${this.getType()}`;
-      const dateDir = this.handleFileDir();
-      const storeFilePath = `${dateDir}/${filename}`;
-      const fileValue = `${this.topDirName}/${this.dateDir}/${filename}`;
-      console.log(`compress: ${this.compressImage}, isImg: ${this.isAssetTypeInImage()}`);
+    if (this.fileType && this.fileType !== this.getType()) throw new Error('File type invalid');
+    const filename = `${randomUUID()}.${this.asAttachment ? 'bin' : this.getType()}`;
+    const storeFilePath = path.join(this.handleFileDir(), filename);
+    const fileValue = `${this.topDirName}/${this.dateDir}/${filename}`;
+    try {
       if (this.compressImage && this.isAssetTypeInImage()) {
-        sharp(this.filePath)
-          .jpeg({ quality: 60 })
-          .toFile(storeFilePath, (err) => {
-            if (err) {
-              log.error(`Error when compress image: ${err}`);
-              reject(err);
-            }
-            log.info(`Stored compressed file ${file.originalFilename} as ${storeFilePath}`);
-            resolve({ fileValue: `${fileValue}`, filepath: storeFilePath });
-          });
-        return;
+        await sharp(this.filePath).jpeg({ quality: 60 }).toFile(storeFilePath);
+      } else {
+        await pipeline(fs.createReadStream(this.filePath), fs.createWriteStream(storeFilePath));
       }
-      const reader = fs.createReadStream(this.filePath);
-      const upStream = fs.createWriteStream(storeFilePath);
-      reader.pipe(upStream);
-      log.info(`Stored original file ${file.originalFilename} as ${storeFilePath}`);
-      resolve({ fileValue: `${fileValue}`, filepath: storeFilePath });
-    });
+      return { fileValue, filepath: storeFilePath };
+    } catch (error) {
+      await fs.promises.rm(storeFilePath, { force: true });
+      throw error;
+    }
   }
 
   // save file to cos

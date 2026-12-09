@@ -21,7 +21,6 @@ module.exports = async (
   isDeleted = false,
   skipPaging = false,
 ) => {
-  const offset = skipPaging ? 0 : pageSize * (currentPage - 1) || 0;
   const fields = selection.length ? selection.join(' ') : null;
 
   let cursor;
@@ -36,9 +35,12 @@ module.exports = async (
 
   // skipPaging 时不加 limit/skip，否则永远只能拿到一页
   if (!skipPaging) {
-    cursor = cursor.limit(pageSize).skip(offset);
+    pageSize = Number.isSafeInteger(pageSize) && pageSize > 0 ? pageSize : 20;
+    const requested = Number.isSafeInteger(currentPage) && currentPage > 0 ? currentPage : 1;
+    currentPage = Math.min(requested, Math.max(1, Math.ceil(totalNum / pageSize)));
+    cursor = cursor.limit(pageSize).skip(pageSize * (currentPage - 1));
   }
-  cursor = cursor.sort(sortQuery).populate(populate);
+  cursor = cursor.sort({ ...sortQuery, _id: sortQuery._id ?? -1 }).populate(populate);
   if (!isDeleted) {
     cursor = cursor.lean({ autopopulate: true });
   }

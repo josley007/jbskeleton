@@ -1,109 +1,54 @@
 <template>
-  <el-container class="layout">
-    <el-header height="80" style="padding: 0">
-      <app-menu></app-menu>
-    </el-header>
-    <el-container>
-      <el-aside v-if="sideMenu.length > 1" :width="collapse ? '60px' : '160px'">
-        <side-menu></side-menu>
-      </el-aside>
-      <el-main style="padding: 0">
-        <app-tabs></app-tabs>
-        <div style="overflow: hidden; width: 100%; height: calc(100vh - 82px)">
-          <router-view v-slot="{ Component }">
-            <keep-alive :include="keepAlive" :max="10">
-              <transition name="fade-in">
-                <component :is="Component" :key="route.meta.key || route.fullPath" />
-              </transition>
-            </keep-alive>
-          </router-view>
-        </div>
-      </el-main>
-    </el-container>
-  </el-container>
+  <div class="workspace" :class="{ compact: layout.collapsed }">
+    <aside class="desktop-rail"><SideMenu /></aside>
+    <header class="topbar">
+      <button class="mobile-menu" aria-label="打开导航" @click="navOpen = true"><el-icon><Menu /></el-icon></button>
+      <span class="context">{{ section }}</span>
+      <AppTabs />
+      <AppMenu />
+    </header>
+    <main class="route-viewport">
+      <router-view v-slot="{ Component }">
+        <keep-alive :include="pages.keepAlive" :max="10">
+          <component :is="Component" :key="route.meta.key || route.fullPath" />
+        </keep-alive>
+      </router-view>
+    </main>
+    <el-drawer v-model="navOpen" direction="ltr" size="min(272px, 85vw)" title="导航" :with-header="false" body-class="rail-drawer" append-to-body>
+      <SideMenu mobile @navigate="navOpen = false" />
+    </el-drawer>
+  </div>
 </template>
 
 <script setup lang="ts">
-import AppMenu from "@/layout/components/AppMenu.vue";
-import AppTabs from "@/layout/components/AppTabs.vue";
-import SideMenu from "@/layout/components/SideMenu.vue";
-import { usePageStore } from "@/stores/page";
-import { useLayoutStore } from "@/stores/layout";
-import { useRouter, useRoute } from "vue-router";
-import { computed, type ComputedRef } from "vue";
-import { ArrowRight } from "@element-plus/icons-vue";
-import type { MenuItem } from "@/menu";
-
-const route = useRoute();
-
-const layoutStore = useLayoutStore();
-
-const pageStore = usePageStore();
-
-const keepAlive = computed(() => pageStore.keepAlive);
-
-const collapse = computed(() => layoutStore.collapsed);
-
-const sideMenu: ComputedRef<Array<MenuItem>> = computed(() => layoutStore.sideMenu || [])
+import { computed, ref, watch } from 'vue'
+import { Menu } from '@element-plus/icons-vue'
+import { useRoute } from 'vue-router'
+import AppMenu from './components/AppMenu.vue'
+import AppTabs from './components/AppTabs.vue'
+import SideMenu from './components/SideMenu.vue'
+import { usePageStore } from '@/stores/page'
+import { useLayoutStore } from '@/stores/layout'
+const route = useRoute()
+const pages = usePageStore()
+const layout = useLayoutStore()
+const navOpen = ref(false)
+const section = computed(() => layout.menu.find(item => item.module === route.path.split('/')[1] || item.url === route.path)?.title || layout.title)
+watch(() => route.fullPath, () => { navOpen.value = false })
 </script>
 
-<style scoped lang="less">
-// 过渡动画 横向渐变
-.fade-transverse-leave-active,
-.fade-transverse-enter-active {
-  transition: all 0.5s;
-}
-
-.fade-transverse-enter {
-  opacity: 0;
-  transform: translateX(-30px);
-}
-
-.fade-transverse-leave-to {
-  opacity: 0;
-  transform: translateX(30px);
-}
-
-// 过渡动画 缩放渐变
-.fade-scale-leave-active,
-.fade-scale-enter-active {
-  transition: all 0.3s;
-}
-
-.fade-scale-enter {
-  opacity: 0;
-  transform: scale(1.2);
-}
-
-.fade-scale-leave-to {
-  opacity: 0;
-  transform: scale(0.8);
-}
-
-.layout {
-  height: 100%;
-  width: 100%;
-
-  &-content {
-    height: 100%;
-    width: 100%;
-
-    &-view {
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-
-      &-breadcrumb {
-        margin-left: 16px;
-        margin-top: 16px;
-        margin-bottom: 16px;
-        flex: none;
-      }
-
-      &-router-view {
-        height: calc(100% - 52px);
-      }
-    }
-  }
+<style scoped>
+.workspace { display: grid; grid-template-columns: clamp(166px,15vw,205px) minmax(0,1fr); grid-template-rows: 44px minmax(0,1fr); height: 100%; font-family: var(--ui-font); background: var(--el-bg-color-page); }
+.workspace.compact { grid-template-columns: 48px minmax(0,1fr); }
+.desktop-rail { grid-row: 1 / 3; min-height: 0; }
+.topbar { display: flex; align-items: center; gap: 10px; padding: 0 var(--page-gutter); border-bottom: 1px solid var(--el-border-color-light); background: var(--el-bg-color); min-width: 0; }
+.context { margin-right: auto; color: var(--el-text-color-secondary); font-size: 13px; }
+.route-viewport { overflow: hidden; min-width: 0; min-height: 0; }
+.mobile-menu { display: none; }
+:global(.rail-drawer) { padding: 0; }
+@media(max-width:760px) {
+  .workspace, .workspace.compact { grid-template-columns: minmax(0,1fr); }
+  .desktop-rail { display: none; }
+  .mobile-menu { display: grid; place-items: center; width:32px; height:32px; border: 0; background: var(--rail-bg); color: var(--rail-active); border-radius: 9px; cursor: pointer; }
 }
 </style>

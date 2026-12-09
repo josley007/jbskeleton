@@ -31,7 +31,7 @@ async function createDepartment(ctx) {
 
 async function getTreeData(ctx) {
   let depts = await Model.find({}).lean();
-  depts = depts.filter((item) => item.name !== 'All Bussiness');
+  depts = depts.filter((item) => item.name);
   const tree = [];
   const otherObj = {};
   depts.forEach((item) => {

@@ -1,6 +1,6 @@
 # koa-server
 
-jbskeleton 的 API 服务：Node.js 20 + Koa2 + MongoDB(Mongoose) + JWT。
+jbskeleton 的 API 服务：Node.js 22 + Koa2 + MongoDB(Mongoose) + JWT。
 
 > 完整说明在仓库根目录：
 > - 架构与请求生命周期 → [`../docs/architecture.md`](../docs/architecture.md)
@@ -54,4 +54,4 @@ module.exports = {
 
 ## 默认账号
 
-首次启动自动创建 **`admin` / `Sharing2@`**，登录后请立刻改密码。
+首次启动自动创建 **`admin` / `JbAdmin@2026`**，登录后请立刻改密码。可用环境变量 `ADMIN_PASSWORD` 覆盖。

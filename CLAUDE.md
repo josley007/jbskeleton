@@ -71,12 +71,12 @@ docker compose up -d --build                    # http://localhost:8080/admin/
 - 前端路径别名 `@` → `jb-admin/src`。
 - 后端默认库 `mongodb://127.0.0.1:27017/jbskeleton`，端口 16000；前端 5173。
   **每个项目必须换独立库名。**
-- 首次启动自动建 `admin` / `Sharing2@` 账号和 `admin`、`default` 两个角色。
+- 首次启动自动建 `admin` / `JbAdmin@2026`（可用 `ADMIN_PASSWORD` 覆盖）和 `admin`、`user` 两个角色。
 
 ## 已知的坑
 
 `docs/known-issues.md` 分两部分：**已修复**（73 条，说明这些代码为什么长这样）和
-**仍然存在**（7 条，都是取舍不是 bug）。碰到相关模块前先看一眼，别把坑当成自己写错了。
+**仍然存在**（8 条，都是取舍不是 bug）。碰到相关模块前先看一眼，别把坑当成自己写错了。
 
 **环境要求 Node 22+**（Node 20 已 EOL）。密码哈希用 `bcryptjs`，不需要任何原生模块编译。
 

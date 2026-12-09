@@ -184,18 +184,17 @@
 管理员填写的解析器代码。信任级别 = 能进后台配表单的人。
 不要把不受信任来源的解析器代码存进库里。
 
-## 🟡 7. 前端 `yarn lint` 有 14 个既有 error
+## 🟡 7. 在线表格的单元格组件还有旧写法
 
-全部集中在 `src/components/JbExcel/Cell/Cell.vue`（「在线表格」的单元格组件，3600 行示例代码）：
-直接改 props（`vue/no-mutating-props`）、Vue 2 时代的 `.native` 修饰符，
-还有一处 `v-else-if` 分支被前面的条件完全覆盖、**永远执行不到**。
+`.native` 修饰符已经改掉（见第 69 条）。`src/components/JbExcel/Cell/Cell.vue` 仍是示例级代码：
+直接改 props（`vue/no-mutating-props`），还有一处 `v-else-if` 被前面的条件盖住、永远执行不到。
 
 功能上目前正常（`yarn build` 和 `yarn e2e` 都过），但真要改这个文件之前建议先把这几条理顺。
 后端 `npx eslint src/ util/*.js` 是 0 error。
 
-## 🟢 8. 入口 chunk 仍有 1.5MB
+## 🟢 8. 入口 chunk 仍偏大
 
-拆包之后入口还是 1576KB（gzip 511KB），主要是 element-plus + fast-crud，
+升级到 Vite 8 之后入口从 1576KB 降到约 1051KB，剩下的主要是 element-plus + fast-crud，
 它们在首屏布局里就要用到，拆出去也一样得下载。
 刻意没有再拆 —— fast-crud 的 `ui-element` 包着 element-plus，硬拆容易踩初始化顺序问题。
 真要优化，方向是 element-plus 按需引入。

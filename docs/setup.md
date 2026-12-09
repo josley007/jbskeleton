@@ -48,7 +48,7 @@ cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 首次启动后端会自动建：
 
 - 角色 `admin`（全权限）和 `default`
-- 账号 **`admin` / `Sharing2@`** ← 登录后立刻改密码
+- 账号 **`admin` / `JbAdmin@2026`** ← 登录后立刻改密码。启动前设 `ADMIN_PASSWORD` 可换成别的
 
 ## 部署（Docker 一体化，已验证）
 
@@ -122,7 +122,7 @@ yarn start                                # 读 .env，NODE_ENV=production
 | 启动报 `JWT_SECRET 未配置` | `.env` / `.env.development` 里必须有 `JWT_SECRET`，随便填个随机长串 |
 | `Mongoose connection error` | MongoDB 没起，或 `MONGO_URL` 写错 |
 | 前端请求全 404 | `VITE_APP_BASE_API` 的端口和后端 `PORT` 不一致 |
-| 登录提示「账号角色错误」 | 账号的 `role` 不在 `LOGIN_ALLOWED_ROLES` 里，见 `jb-auth-permission` skill 第 5 节 |
+| 登录提示角色未定义或不允许进后台 | 角色在 `Role` 表，`canLoginAdmin` 为 false 就不能登录。见 `jb-auth-permission` skill 第 5 节 |
 | 登录后马上又跳回登录页 | `JWT_SECRET` 改过，旧 token 全部失效，重新登录即可 |
 | 登录提示「密码过于简单」 | 弱口令黑名单，换个密码 |
 | 接口 400 | 开发环境的 message 就是真实错误；完整堆栈在 `koa-server/logs/` 或终端 |

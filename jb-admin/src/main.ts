@@ -31,6 +31,7 @@ import {
 import { useColumns, type MergeColumnPlugin } from '@fast-crud/fast-crud'
 
 import '@fast-crud/fast-crud/dist/style.css'
+import './assets/styles/workspace.css'
 import _ from 'lodash'
 // element
 import ui from '@fast-crud/ui-element'

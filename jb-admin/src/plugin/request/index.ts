@@ -163,10 +163,10 @@ service.interceptors.response.use(
   }
 )
 
-async function request(config: RequestConfig | string) {
+async function request<T = Resp>(config: RequestConfig | string) {
   try {
     const res = await service.request(config as AxiosRequestConfig)
-    return res as unknown as Resp;
+    return res as unknown as T;
   } catch (error: any) {
     return Promise.reject(error)
   }

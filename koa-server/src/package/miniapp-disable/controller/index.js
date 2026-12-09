@@ -23,10 +23,10 @@ const Order = require('../../order/model');
 const jwt = require('../../../../util/jwt');
 const log = require('../../../../util/log');
 
-const mp_appid = '';
-const mp_secret = '';
-const paymentKey = '';
-const merchantId = '';
+const mp_appid = process.env.MP_APPID || '';
+const mp_secret = process.env.MP_SECRET || '';
+const paymentKey = process.env.MP_PAYMENT_KEY || '';
+const merchantId = process.env.MP_MERCHANT_ID || '';
 
 // Use MiniProgram directly
 // const miniProgram = new MiniProgram({
@@ -38,8 +38,8 @@ const merchantId = '';
 
 const wx = new Wechat({
   // 第一个为设置网页授权回调地址
-  wechatRedirectUrl: 'http://yourdomain.com/wechat/oauth-callback',
-  wechatToken: 'josley', // 第一次在微信控制台保存开发者配置信息时使用
+  wechatRedirectUrl: process.env.MP_REDIRECT_URL || '',
+  wechatToken: process.env.MP_TOKEN || '', // 微信控制台里配置的 Token
   appId: mp_appid,
   appSecret: mp_secret,
   // card: true, // 开启卡券支持，默认关闭
@@ -70,7 +70,7 @@ function createPayment(order = {}) {
     // time_expire: utils.simpleDate(nowPlusTwoHours),
     goods_tag: 'pakcage',
     trade_type: Payment.PAYMENT_TYPE.JSAPI,
-    // notify_url: 'http://beautytest.yjyyun.com/payment/',
+    // notify_url: process.env.MP_NOTIFY_URL,
     // product_id: '',
     // limit_pay: '',
     // openid: info.openId,

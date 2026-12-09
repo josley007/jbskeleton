@@ -15,6 +15,7 @@ export const menu: Array<MenuItem> = [
         url: '/example/table',
         icon: 'Menu',
       },
+      { title: '资料管理', url: '/example/material', icon: 'Files' },
     ]
   },
   {

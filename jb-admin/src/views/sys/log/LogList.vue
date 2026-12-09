@@ -1,12 +1,10 @@
 <template>
-  <div class="view log-list">
-    <div class="card">
-      <div class="card-title">{{ title }}</div>
+  <JbPage :title="title">
       <fs-crud ref="crudRef" v-bind="crudBinding">
         <template #actionbar-left>
         </template>
         <template #search_user_id="{ form }">
-            <el-select style="width: 500px" v-model="form.user_id" filterable remote reserve-keyword
+            <el-select style="width: min(500px, 100%)" v-model="form.user_id" filterable remote reserve-keyword
               placeholder="请输入用户名搜索" :remote-method="remoteSearchUser" :loading="searchUserLoading" clearable>
               <el-option v-for="item in userOptions" :key="item._id" :label="'@' + item.username" :value="item._id">
                 <div class="select_user_item">
@@ -26,13 +24,12 @@
           </el-button>
         </template>
       </fs-crud>
-    </div>
   
     <!-- 日志详情对话框 -->
     <el-dialog
       v-model="dialogVisible"
       title="日志详情"
-      width="60%"
+      width="min(800px, 92vw)"
       :close-on-click-modal="false"
       class="log-detail-dialog"
     >
@@ -106,10 +103,11 @@
         </span>
       </template>
     </el-dialog>
-  </div>
+    </JbPage>
   </template>
   
   <script setup lang="ts">
+import JbPage from "@/components/JbPage.vue";
   import { ref, onMounted } from "vue";
   import { usePageStore } from "@/stores/page";
   import { useFs } from "@fast-crud/fast-crud";
@@ -125,7 +123,7 @@
   const pageStore = usePageStore();
   
   const props = defineProps({});
-  const title = ref("log");
+  const title = ref("系统日志");
   const context: any = { router };
   const { crudRef, crudBinding, crudExpose } = useFs({ createCrudOptions, context });
   

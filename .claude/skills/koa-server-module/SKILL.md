@@ -172,7 +172,7 @@ ctx.error(400, '库存不足');      // -> { data: null, code: 400, message: '�
 
 - **HTTP 状态码始终是 200**，业务状态在 body 的 `code` 里。前端拦截器认的是这个 `code`。
 - controller 里 `throw new Error('xxx')` 会被 app.js 的兜底中间件转成 `ctx.error(400, 'xxx')`。
-- 401 / 403 由鉴权中间件直接写 `ctx.body`（注意它们用的字段是 `msg` 不是 `message`）。
+- 401 / 403 也走 `ctx.error()`，字段是 `message`，不是旧的 `msg`。
 - `baseController` 的 catch 在**非生产环境**会把真实错误信息回给调用方
   （生产环境仍然只回 `Invalid entity` 之类的通用文案）。完整堆栈在 `koa-server/logs/`
   和 `yarn dev` 的终端输出里。
@@ -187,10 +187,10 @@ ctx.error(400, '库存不足');      // -> { data: null, code: 400, message: '�
 | `src/package/dict` | 数据字典，前端 `dictByType('xxx')` 直接消费 |
 | `src/package/notification` | 站内通知，对应前端顶栏的通知抽屉 |
 | `src/package/log` | 请求日志，`src/middleware/logger.js` 自动落库 |
-| `src/package/file` | 上传，`POST /file`，`?type=local\|cos\|azure` |
+| `src/package/file` | 上传，`POST /file`，必须登录。`?type=local\|cos\|azure` |
 | `src/package/form` | 动态表单；`POST /form/preview` 出 PDF（懒加载内联的 `util/pdfmake`） |
 | `src/jobs/` | 放定时/启动任务，导出 `runOnStartup` 会在启动时自动执行 |
-| `src/openai/` | OpenAI / Azure OpenAI 封装 |
+| `src/openai/` | OpenAI / Azure OpenAI。`createClient()` 按 `USE_AZURE=true` 选择，不配置密钥就不要调用。代理读 `HTTPS_PROXY` / `HTTP_PROXY` |
 | `src/localization/` | i18n，按请求头 `locale` 切换，`ctx.i18n` |
 | `util/excel.js` | Excel 导入导出 |
 | `util/uploader/` | 本地 / COS / Azure 三种存储 |

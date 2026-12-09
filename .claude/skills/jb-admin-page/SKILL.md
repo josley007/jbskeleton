@@ -36,48 +36,26 @@ node code_generator.js name=order p=business
 | `filename=` | `f=` | 生成的文件夹名 | 同 name |
 | `parent=` | `p=` | 上级目录（只支持一层） | 无 |
 | `output=` | `o=` | 输出根目录 | `./src/views` |
+| `mode=` | — | `drawer` 用抽屉，`page` 用整页 | `drawer` |
 
-生成 `src/views/<parent>/<filename>/` 三个文件：
+生成模块含列表、详情、列配置、字段定义和路由数组。整页模式另含独立新建／编辑页。已有同名目录时退出。完整接入步骤见 [后台页面模板](../../../docs/page-templates.md)。
 
-- `OrderList.vue` — 列表页，套 `<fs-crud>`，`useFs({ createCrudOptions, context })`
-- `crud.ts` — 列表的全部配置（请求 + 列定义），**日常改的都是这个文件**
-- `OrderView.vue` — 详情页骨架，用 `props.id` 拉 `/order/:id`
+系统管理 → 字典管理是短配置样板；功能示例 → 资料管理是可保存长正文和多附件的整页样板。列表沿用 fast-crud，详情标题取当前记录的实际名称。
 
-目录已存在会直接抛错，不覆盖。文件名首字母自动大写。
-
-## 2. 生成完必须手动补的三处
-
-生成器**只产文件，不注册任何东西**。
+## 2. 接入已有应用
 
 ### ① 路由 `src/router/routes.ts`
 
+从生成目录导入路由，再加入原有路由数组：
+
 ```ts
-export const businessRoutes = [
-  {
-    path: '/business/orders',
-    name: 'OrderList',                 // name 全局唯一，标签页和 keep-alive 靠它
-    meta: { title: '订单管理', cache: true, auth: true },
-    component: async () => await import('@/views/business/order/OrderList.vue')
-  },
-  {
-    path: '/business/orders/:id',
-    name: 'OrderView',                 // 要和 crud.ts 里 customView 按钮 push 的 name 一致
-    props: true,                       // 详情页用 props.id 接参数，这个不能少
-    meta: { title: '订单详情' },
-    component: async () => await import('@/views/business/order/OrderView.vue')
-  }
-]
-
-// 别忘了汇总
-export const routes = [...homeRoutes, ...systemRoutes, ...exampleRoutes, ...businessRoutes]
+import { routes as orderRoutes } from '@/views/business/order/routes'
+export const routes = [...homeRoutes, ...systemRoutes, ...exampleRoutes, ...orderRoutes]
 ```
-
-路由多了就像 `router/example.ts` 那样单独开文件，再在 `routes.ts` 里 import 汇总。
 
 - `meta.title` 会显示在标签页上；页面里 `pageStore.setTitle({ title })` 可以动态改。
 - `meta.cache: true` 才会被 keep-alive 缓存。
-- **`meta.auth: true` 才会被登录守卫拦**。现有示例路由都没写，等于不登录也能进——
-  做真实项目时给业务路由都补上。
+- **`meta.auth: true` 才会被登录守卫拦**。生成的模块路由均带此标识。
 
 ### ② 菜单 `src/menu/index.ts`
 
@@ -85,10 +63,10 @@ export const routes = [...homeRoutes, ...systemRoutes, ...exampleRoutes, ...busi
 {
   title: '业务管理',
   icon: 'Goods',          // Element Plus 图标名，直接写字符串
-  url: '/business/orders',
+  url: '/business/order',
   module: 'business',
   child: [
-    { title: '订单管理', url: '/business/orders', icon: 'List' },
+    { title: '订单管理', url: '/business/order', icon: 'List' },
   ],
 },
 ```
@@ -98,8 +76,7 @@ export const routes = [...homeRoutes, ...systemRoutes, ...exampleRoutes, ...busi
 
 ### ③ `crud.ts` 里的列定义
 
-生成的模板只有 `id/uuid/status/createdAt/updatedAt/createdBy/updatedBy` 几个公共列，
-业务字段要自己加，字段名和后端 schema 一一对应。写法见 `fast-crud-columns`。
+在 `crud.ts` 配置列表／抽屉；在 `fields.ts` 配置详情／整页字段。模板以标题、正文起步，整页模式另有附件。字段名需与后端模型一致。列配置写法见 `fast-crud-columns`。
 
 ## 3. 调接口
 
@@ -160,9 +137,8 @@ await request({ url: '/order/stats', method: 'get', params: { month } })
 
 | 组件 | 用途 |
 |---|---|
-| `JbUpload/JbUpload.vue` | 文件/图片上传，对接后端 `POST /file` |
+| `JbUpload/JbUpload.vue` | 文件/图片上传，对接后端 `POST /file`（必须登录） |
 | `JbExcel/JbExcel.vue` | 在线表格编辑 |
-| `GalleryUpload.vue` | 多图上传 |
 | `NotificationDrawer.vue` | 通知抽屉 |
 
 业务逻辑不要写在组件里，放 store 或页面。

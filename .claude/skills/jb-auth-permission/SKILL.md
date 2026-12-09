@@ -58,9 +58,9 @@ logger → 错误兜底 → ctx.state → i18n → 静态 → response(ctx.succe
 
 两种办法，按性质选：
 
-- **登录/注册/回调这类天生公开的**：加进 `koa-server/config/apiAccessConfig.js` 的 `accepts`
-  （现有：`POST /login`、`/register`、`/file`、`/miniapp/paymentnotify`）。这是硬编码白名单，
-  连 `Api` 表都不查。
+- **登录和支付回调这类天生公开的**：加进 `koa-server/config/apiAccessConfig.js` 的 `accepts`
+  （现有：`POST /login`、`/miniapp/paymentnotify`）。这是硬编码白名单，连 `Api` 表都不查。
+  `POST /register` 和 `POST /file` **不在白名单里**，必须登录。register 内部还要求调用者是 admin。
 - **业务接口临时公开**：把 `Api` 表里对应记录的 `auth` 改成 `0`。
 
 `deny` 列表优先级更高，用来把已经在白名单里的路径重新关上（现有 `GET /right`、`GET /token`）。
@@ -98,7 +98,7 @@ async function getAll(ctx) {
 - `Account`：`username`（唯一）/ `phone` / `password`(bcryptjs 哈希, `select: false`) / `name` /
   `role`(String，对应 `Role.name`，默认 `user`) / `department` /
   `status`(`pending|active|inactive`) / 自增 `id` / 业务码 `uuid`。
-- 首次启动自动建 **`admin` / `Sharing2@`**，角色 `admin`。上线前必须改密码。
+- 首次启动自动建 **`admin` / `JbAdmin@2026`**（可用 `ADMIN_PASSWORD` 覆盖），角色 `admin`。上线前必须改密码。
 - 相关接口都在 `src/package/home/controller`：
   `POST /login`、`POST /register`（**要求调用者是 admin**）、`POST /resetPwd`（返回随机新密码）、
   `POST /changePWD`、`POST /parseToken`。

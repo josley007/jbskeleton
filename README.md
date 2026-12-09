@@ -11,8 +11,8 @@ jbskeleton/
 ├── docs/                  # 人读的手册
 │   ├── architecture.md    #   架构、请求生命周期、目录说明
 │   ├── setup.md           #   安装、运行、部署、排查
-│   └── known-issues.md    #   脚手架自带的 11 个坑（含 1 个安全问题）
-├── koa-server/            # Node.js 20 + Koa2 + MongoDB + JWT
+│   └── known-issues.md    #   已修复记录 + 仍然存在的取舍
+├── koa-server/            # Node.js 22 + Koa2 + MongoDB + JWT
 ├── jb-admin/              # Vue 3 + Vite + Element Plus + fast-crud
 └── tasks/                 # 开发计划 / 当前状态 / 历史
 ```
@@ -33,7 +33,7 @@ cd koa-server && yarn dev     # http://localhost:16000
 cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 ```
 
-默认账号 **`admin` / `Sharing2@`**（首次启动自动创建，登录后请立刻改密码）。
+默认账号 **`admin` / `JbAdmin@2026`**（首次启动自动创建，登录后请立刻改密码。可用 `ADMIN_PASSWORD` 覆盖）。
 
 细节见 [docs/setup.md](docs/setup.md)。
 
@@ -52,7 +52,7 @@ cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 
 - 顶栏 + 侧边菜单 + 多标签页的完整后台布局
 - fast-crud 驱动的列表页：列、搜索、增改表单、字典下拉都写在一个 `crud.ts` 里
-- `node code_generator.js name=order` 生成页面骨架
+- `node code_generator.js name=order` 生成列表与抽屉表单；加 `mode=page` 生成长正文、多附件的整页录入与编辑。[页面模板、样板入口和验收](docs/page-templates.md)
 - axios 封装好了 token 注入、401 跳登录、统一错误提示
 - 系统管理页面（用户、角色、权限、字典、日志）已经做好，菜单按角色过滤
 - `yarn e2e` 前端端到端：真实浏览器点一遍后台（18 项断言），自动抓 console 报错和失败请求

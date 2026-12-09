@@ -1,6 +1,10 @@
-const openai = require('./instance_openai');
-const azure_openai = require('./instance_azure');
+// 两个客户端都会在加载时检查密钥。不要在这里同时 require，
+// 否则没配的那一边会把整个进程打崩。
+function createClient() {
+  if (process.env.USE_AZURE === 'true') {
+    return require('./instance_azure');
+  }
+  return require('./instance_openai');
+}
 
-console.log(`USING ${process.env.USE_AZURE ? 'AZURE' : 'OPENAI'}`);
-
-module.exports = process.env.USE_AZURE ? azure_openai : openai;
+module.exports = createClient;

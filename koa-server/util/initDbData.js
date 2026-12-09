@@ -34,7 +34,8 @@ async function initRole() {
 async function initAdmin() {
   const admin = await Account.findOne({ username: 'admin' });
   if (!admin) {
-    const password = 'Sharing2@';
+    // 脚手架默认口令，首次登录后立刻改。新项目可改这一处。
+    const password = process.env.ADMIN_PASSWORD || 'JbAdmin@2026';
     const model = new Account({
       username: 'admin',
       password: crypt.hashPWD(password),

@@ -23,7 +23,7 @@ const BASE_URL = (process.env.BASE_URL || 'http://localhost:5173').replace(/\/$/
 // dev 模式下前端和后端不同源，接口要直接打到后端
 const API_URL = (process.env.API_URL || (BASE_URL.includes('5173') ? 'http://localhost:16000' : BASE_URL)).replace(/\/$/, '');
 const ADMIN_USER = process.env.E2E_USER || 'admin';
-const ADMIN_PWD = process.env.E2E_PWD || 'Sharing2@';
+const ADMIN_PWD = process.env.E2E_PWD || 'JbAdmin@2026';
 
 const results = [];
 let section = '';

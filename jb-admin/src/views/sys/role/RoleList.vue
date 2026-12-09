@@ -1,13 +1,11 @@
 <template>
-  <div class="view role-list">
-    <div class="card">
-      <div class="card-title">{{ title }}</div>
+  <JbPage :title="title">
       <fs-crud ref="crudRef" v-bind="crudBinding" />
-    </div>
-  </div>
+  </JbPage>
 </template>
 
 <script setup lang="ts">
+import JbPage from "@/components/JbPage.vue";
 import { ref, onMounted } from 'vue'
 import { usePageStore } from '@/stores/page'
 import { useFs } from '@fast-crud/fast-crud'
@@ -28,14 +26,3 @@ onMounted(() => {
   crudExpose.doRefresh()
 })
 </script>
-
-<style scoped lang="less">
-.role-list {
-  width: 100%;
-  height: 100%;
-
-  .card {
-    height: 100%;
-  }
-}
-</style>

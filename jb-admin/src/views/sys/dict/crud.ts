@@ -1,36 +1,11 @@
 import { type CreateCrudOptionsProps, type CreateCrudOptionsRet, dict } from '@fast-crud/fast-crud'
-import type { UserPageQuery } from '@fast-crud/fast-crud'
-import { baseAdd, baseDel, baseEdit, basePage } from '@/plugin/request/index'
+import { modelRequests } from '@/plugin/request/crud'
 import { activityStatusDict } from '@/dict'
 
-const pageRequest = (query: UserPageQuery) => {
-  return basePage('dict', query)
-}
-
-const addRequest = ({ form }: any) => {
-  return baseAdd('dict', form)
-}
-
-const editRequest = ({ form }: any) => {
-  return baseEdit('dict', form)
-}
-
-const delRequest = ({ row }: any) => {
-  return baseDel('dict', row._id)
-}
-
-export default function ({ crudExpose, context }: CreateCrudOptionsProps): CreateCrudOptionsRet {
+export default function (_: CreateCrudOptionsProps): CreateCrudOptionsRet {
   return {
     crudOptions: {
-      // 自定义crudOptions配置
-      request: {
-        pageRequest: (query: UserPageQuery) => {
-          return pageRequest({...query, needPage: 1})
-        },
-        addRequest,
-        editRequest,
-        delRequest
-      },
+      request: modelRequests('dict', { needPage: 1 }),
       rowHandle: {
         width: 180,
         buttons: {

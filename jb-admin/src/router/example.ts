@@ -1,4 +1,7 @@
+import { routes as materialRoutes } from '@/views/example/material/routes'
+
 export const exampleRoutes = [
+    ...materialRoutes,
     {
         path: '/example/table',
         name: 'ExampleTable',

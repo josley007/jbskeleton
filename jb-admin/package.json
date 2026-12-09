@@ -10,7 +10,8 @@
     "type-check": "vue-tsc --noEmit -p tsconfig.vitest.json --composite false",
     "lint": "eslint src e2e vite.config.ts --fix",
     "format": "prettier --write src/",
-    "e2e": "node ./e2e/smoke.mjs"
+    "e2e": "node ./e2e/smoke.mjs",
+    "e2e:templates": "node ./e2e/page-templates.mjs"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",
