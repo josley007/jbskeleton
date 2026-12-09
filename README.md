@@ -83,3 +83,5 @@ Claude Code 会按任务自动加载对应 skill。别的工具（Cursor、Codex
 ---
 
 作者：Josley · 版本 0.1.0
+
+业务模块可使用内置 Agent SDK 添加模型调用和业务工具。资料详情提供「AI 摘要」示例，接入步骤见 [业务 Agent](docs/business-agents.md)。

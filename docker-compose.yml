@@ -23,6 +23,9 @@ services:
       MONGO_URL: mongodb://mongo:27017/${DB_NAME:-jbskeleton}
       # 没设置就直接报错退出，避免带着可预测的密钥上线
       JWT_SECRET: ${JWT_SECRET:?请先复制 .env.example 为 .env 并设置一个随机的 JWT_SECRET}
+      AGENT_API_KEY: ${AGENT_API_KEY:-}
+      AGENT_MODEL: ${AGENT_MODEL:-gpt-4.1-mini}
+      AGENT_BASE_URL: ${AGENT_BASE_URL:-}
       ADMINS: ${ADMINS:-admin}
       SINGLE_SESSION: ${SINGLE_SESSION:-false}
       # 需要 Redis 缓存时，把下面的 redis 服务一起打开

@@ -2,7 +2,7 @@
 
 ## 环境要求
 
-- Node.js **22+**（Node 20 已于 2026-04 EOL；@azure/storage-blob 等依赖也已要求 22+）。推荐用 nvm 管理
+- Node.js **22.14.0+**（Node 20 已于 2026-04 EOL；@azure/storage-blob 等依赖也已要求 22+）。推荐用 nvm 管理
 - yarn：`npm install -g yarn`
 - MongoDB（本地装或用远程实例都行）
 - Redis：**可选**，配了才启用 token 缓存和 GET 缓存

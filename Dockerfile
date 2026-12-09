@@ -33,6 +33,7 @@ ARG NPM_REGISTRY=https://registry.npmmirror.com
 WORKDIR /deps
 
 COPY koa-server/package.json koa-server/yarn.lock ./
+COPY koa-server/vendor/ ./vendor/
 RUN yarn config set registry "$NPM_REGISTRY" && yarn install --frozen-lockfile --production --network-timeout 600000
 
 # ---------- 3. 运行 ----------

@@ -1,9 +1,10 @@
 // eslint-disable-next-line no-undef
 const args = process.argv.slice(2);
 
-const acceptArgs = ['name', 'n', 'desc', 'd', 'filename', 'f', 'output', 'o', 'parent', 'p', 'mode'];
+const acceptArgs = ['name', 'n', 'desc', 'd', 'filename', 'f', 'output', 'o', 'parent', 'p', 'mode', 'agent'];
 const argMap = {
   mode: 'mode',
+  agent: 'agent',
   name: 'modelName',
   n: 'modelName',
   desc: 'desc',
@@ -33,6 +34,8 @@ const parent = argObj.parent || '';
 if (!modelName) {
   throw new Error('请输入模型名称');
 }
+const summary = argObj.agent === 'summary';
+if (argObj.agent && !summary) throw new Error('agent 须为 summary');
 const fullPage = argObj.mode === 'page';
 if (argObj.mode && !['drawer', 'page'].includes(argObj.mode)) throw new Error('mode 须为 drawer 或 page');
 for (const part of [modelName, filename, ...(parent ? [parent] : [])]) {
@@ -147,15 +150,16 @@ export default function ({ context }: CreateCrudOptionsProps): CreateCrudOptions
 }
 `;
 const file_detail = `<template>
-  <JbRecordDetail model="${modelName}" :id="id" :heading="heading" list-route="${prefix}List" :fields="fields">${fullPage ? `
-    <template #actions>
-      <el-button type="primary" @click="$router.push({ name: '${prefix}Edit', params: { id } })">编辑</el-button>
+  <JbRecordDetail model="${modelName}" :id="id" :heading="heading" list-route="${prefix}List" :fields="fields">${fullPage || summary ? `
+    <template #actions${summary ? '="{ record }"' : ''}>${summary ? `
+      <JbAgentSummary :title="String(record.title || '')" :text="String(record.desc || '')" />` : ''}${fullPage ? `
+      <el-button type="primary" @click="$router.push({ name: '${prefix}Edit', params: { id } })">编辑</el-button>` : ''}
     </template>` : ''}
   </JbRecordDetail>
 </template>
 
 <script setup lang="ts">
-import JbRecordDetail from '@/components/JbRecordDetail.vue'
+import JbRecordDetail from '@/components/JbRecordDetail.vue'${summary ? "\nimport JbAgentSummary from '@/components/record/JbAgentSummary.vue'" : ''}
 defineProps<{ id: string }>()
 const heading = ${JSON.stringify(desc + '详情').replace(/</g, '\\u003c')}
 import { fields } from './fields'
