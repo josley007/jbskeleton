@@ -7,14 +7,11 @@ export const menu: Array<MenuItem> = [
   {
     title: '功能示例',
     icon: 'Document',
-    url: '/example/table',
+    url: '/example/agent-chat',
     module: 'example',
     child: [
-      {
-        title: '在线表格',
-        url: '/example/table',
-        icon: 'Menu',
-      },
+      { title: '我的项目', url: '/example/projects', icon: 'Files' },
+      { title: 'Agent', url: '/example/agent-chat', icon: 'ChatDotRound' },
       { title: '资料管理', url: '/example/material', icon: 'Files' },
     ]
   },

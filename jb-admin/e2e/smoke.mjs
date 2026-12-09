@@ -139,21 +139,14 @@ async function main() {
       ['权限管理', '/system/permissions'],
       ['字典管理', '/system/dictionary'],
       ['系统日志', '/system/logs'],
-      ['在线表格示例', '/example/table'],
     ];
     for (const [label, url] of pages) {
       // eslint-disable-next-line no-await-in-loop
       await page.goto(`${BASE_URL}/admin${url}`, { waitUntil: 'networkidle' });
       // eslint-disable-next-line no-await-in-loop
       await page.waitForTimeout(1500);
-      if (url !== '/example/table') {
-        // eslint-disable-next-line no-await-in-loop
-        await expectRows(page, label);
-      } else {
-        // eslint-disable-next-line no-await-in-loop
-        const txt = await page.locator('body').innerText();
-        check(`${label}：页面渲染`, txt.length > 100, `${txt.length} 字符`);
-      }
+      // eslint-disable-next-line no-await-in-loop
+      await expectRows(page, label);
       // eslint-disable-next-line no-await-in-loop
       await shot(page, `03-${url.split('/').pop()}`);
     }

@@ -59,7 +59,7 @@ module.exports = async (ctx, next) => {
   if (ctx.response.status === 200) {
     log.info(
       `[${user}] [${role}] [${locale} - ${timezone}] [build:${appVersion}] - ${text} [${
-        ctx.body.code || ctx.response.status
+        ctx.body?.code || ctx.response.status
       }] ${bodyMsg} ${time}ms ${convertSize(length)} [${
         ctx.state.cache ? 'CACHED' : 'NON-CACHED'
       }] `,

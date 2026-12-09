@@ -188,7 +188,6 @@ ctx.error(400, '库存不足');      // -> { data: null, code: 400, message: '�
 | `src/package/notification` | 站内通知，对应前端顶栏的通知抽屉 |
 | `src/package/log` | 请求日志，`src/middleware/logger.js` 自动落库 |
 | `src/package/file` | 上传，`POST /file`，必须登录。`?type=local\|cos\|azure` |
-| `src/package/form` | 动态表单；`POST /form/preview` 出 PDF（懒加载内联的 `util/pdfmake`） |
 | `src/jobs/` | 放定时/启动任务，导出 `runOnStartup` 会在启动时自动执行 |
 | `src/openai/` | OpenAI / Azure OpenAI。`createClient()` 按 `USE_AZURE=true` 选择，不配置密钥就不要调用。代理读 `HTTPS_PROXY` / `HTTP_PROXY` |
 | `src/localization/` | i18n，按请求头 `locale` 切换，`ctx.i18n` |

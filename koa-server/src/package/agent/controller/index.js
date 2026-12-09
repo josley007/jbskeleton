@@ -8,6 +8,8 @@ const summary = {
 
 module.exports = {
   name: '业务 Agent',
+  ...require('../chat/controller'),
+  ...require('../projects/controller'),
   '生成摘要@POST /summary': async (ctx) => {
     if (!ctx.user?._id) return ctx.error(401, '请先登录');
     const { title = '', text } = ctx.request.body || {};

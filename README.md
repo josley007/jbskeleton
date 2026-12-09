@@ -46,7 +46,7 @@ cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 - 分页、模糊搜索、排序、关联展开全部内置（`baseController` + `searchQueryFormat`）
 - 账号 / 角色 / 接口权限 / 数据字典 / 站内通知 / 请求日志 / 文件上传（本地 · COS · Azure）开箱即用
 - `yarn smoke` 接口巡检：临时端口 + 临时库把 59 个接口跑一遍（81 项断言），跑完自动清理
-- 可选：Redis 缓存、定时任务、i18n、OpenAI 封装、动态表单与 PDF 导出、微信小程序与支付
+- 可选：Redis 缓存、定时任务、i18n、OpenAI 封装、微信小程序与支付
 
 **前端**（`jb-admin`）
 
@@ -56,7 +56,7 @@ cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 - axios 封装好了 token 注入、401 跳登录、统一错误提示
 - 系统管理页面（用户、角色、权限、字典、日志）已经做好，菜单按角色过滤
 - `yarn e2e` 前端端到端：真实浏览器点一遍后台（18 项断言），自动抓 console 报错和失败请求
-- `docker compose up -d --build` 一条命令部署：前端产物打进后端镜像，附带 mongo
+- `docker compose up -d --build` 在一台 Linux 服务器启动后台、API、MongoDB 和向量服务。在 `.env` 启用 `sandbox` profile 并设置令牌后，同一条命令会同时部署会话代码执行服务。[单机沙盒部署](docs/session-sandbox.md)
 
 ## 给 agent 的指引
 

@@ -36,13 +36,13 @@ koa-server/
 │   │                         # permissions-filter / cacheQuery / arrayQueryFormat / mongoAutoId
 │   ├── package/<模块>/        # 业务模块：controller/ model/ service/
 │   │                         # 内置：home account role right api token dict log
-│   │                         #       file notification department form
+│   │                         #       file notification department material agent
 │   ├── jobs/                 # 导出 runOnStartup 的文件会在启动时自动执行
 │   ├── redis/                # 配了 REDIS_URL 才启用；shouldCachePath 白名单缓存 GET
 │   ├── openai/               # OpenAI / Azure OpenAI 封装
 │   └── localization/         # i18n，按请求头 locale 切换
 ├── util/                     # jwt / cryptPWD / pageHelper / searchQueryFormat /
-│                             # uploader（本地|COS|Azure）/ excel / addModel / pdfmake
+│                             # uploader（本地|COS|Azure）/ excel / addModel
 └── public/                   # 静态资源；public/admin 放前端构建产物可同域部署
 ```
 
@@ -111,7 +111,7 @@ jb-admin/
 │   ├── stores/               # Pinia：user / page / dict / layout / common
 │   ├── plugin/request/       # axios 实例 + 拦截器 + baseAdd/baseEdit/baseDel/baseGet/basePage
 │   ├── dict/index.ts         # 全局字典定义
-│   ├── components/           # JbUpload / JbExcel / NotificationDrawer
+│   ├── components/           # JbUpload / JbPage / NotificationDrawer
 │   └── libs/                 # cookies / localStorage(lowdb) / log 等工具
 ```
 

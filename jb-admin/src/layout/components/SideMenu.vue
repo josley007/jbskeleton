@@ -24,7 +24,7 @@
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
 import { useRoute } from 'vue-router'
-import { ArrowLeft, ArrowRight, Document, Files, Grid, House, Key, Menu, Notebook, User, UserFilled, Setting } from '@element-plus/icons-vue'
+import { ArrowLeft, ArrowRight, ChatDotRound, Document, Files, Grid, House, Key, Menu, Notebook, User, UserFilled, Setting } from '@element-plus/icons-vue'
 import { useLayoutStore } from '@/stores/layout'
 const props = defineProps<{ mobile?: boolean }>()
 const emit = defineEmits<{ navigate: [] }>()
@@ -32,7 +32,7 @@ const route = useRoute()
 const layout = useLayoutStore()
 const compact = computed(() => !props.mobile && layout.collapsed)
 const toggleTitle = computed(() => props.mobile ? '关闭导航' : compact.value ? '展开导航' : '收起导航')
-const icons: Record<string, Component> = { Document, Files, House, Key, Menu, Notebook, User, UserFilled, Setting }
+const icons: Record<string, Component> = { ChatDotRound, Document, Files, House, Key, Menu, Notebook, User, UserFilled, Setting }
 function matches(url: string) { return route.path === url || route.path.startsWith(url + '/') }
 </script>
 <style scoped>

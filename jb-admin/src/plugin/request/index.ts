@@ -81,8 +81,10 @@ service.interceptors.request.use(
 )
 
 service.interceptors.response.use(
-  (response) => {
-    const res = response.data
+  async (response) => {
+    const streaming = response.config.responseType === 'stream'
+    if (streaming && String(response.headers['content-type']).includes('application/x-ndjson')) return response.data
+    const res = streaming ? await new Response(response.data).json() : response.data
     const { code } = res
     const silent = !!(response.config as RequestConfig).silent
     switch (code) {

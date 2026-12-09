@@ -42,15 +42,16 @@ const redis = new Redis().getInstance();
 app.use(cors());
 
 // koa body
-app.use(
-  koaBody({
+const readChatMessage = koaBody({jsonLimit:'6mb', multipart:false});
+const readBody = koaBody({
     multipart: true,
     parsedMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
     formidable: {
       maxFileSize: 1000 * 1024 * 1024, // 设置上传文件大小最大限制
     },
-  }),
-);
+  });
+app.use((ctx,next) => ctx.method === 'POST' && /^\/agent\/sessions\/(?:tmp-)?[a-f0-9]{24}\/messages$/i.test(ctx.path)
+  ? readChatMessage(ctx,next) : readBody(ctx,next));
 
 // body parser
 app.use(

@@ -52,7 +52,7 @@ cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 
 ## 部署（Docker 一体化，已验证）
 
-前端构建产物打进后端镜像的 `public/admin`，一个容器同时提供 API 和后台，另起一个 mongo 容器。
+前端构建产物打进后端镜像的 `public/admin`，app 同时提供 API 和后台。默认同时启动 MongoDB 和向量服务。团队需要 Agent 执行 Python 时，可以在同一台服务器启用[会话沙盒](session-sandbox.md)。
 
 ```bash
 cp .env.example .env          # 填 JWT_SECRET，没填 up 会直接报错退出
@@ -67,6 +67,9 @@ docker compose up -d --build
 | `APP_PORT` | 宿主机端口，默认 8080 |
 | `DB_NAME` | 数据库名，每个项目用独立的 |
 | `JWT_SECRET` | **必填**，随机长串。`node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `ADMIN_PASSWORD` | 首次初始化数据库时创建管理员使用的密码 |
+| `COMPOSE_PROFILES` | 填 `sandbox` 启用本机沙盒 |
+| `SANDBOX_TOKEN` | 启用沙盒时设置，至少 32 个字符的独立随机令牌 |
 | `ADMINS` | 超级管理员用户名，逗号分隔 |
 | `SINGLE_SESSION` | 单点登录开关 |
 | `NPM_REGISTRY` | 构建时用的 npm 源，默认国内源 |

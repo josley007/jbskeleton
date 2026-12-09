@@ -138,7 +138,6 @@ await request({ url: '/order/stats', method: 'get', params: { month } })
 | 组件 | 用途 |
 |---|---|
 | `JbUpload/JbUpload.vue` | 文件/图片上传，对接后端 `POST /file`（必须登录） |
-| `JbExcel/JbExcel.vue` | 在线表格编辑 |
 | `NotificationDrawer.vue` | 通知抽屉 |
 
 业务逻辑不要写在组件里，放 store 或页面。

@@ -42,7 +42,7 @@ export default defineConfigWithVueTs(
     //   多数页面只用其中一个，降级为警告并放过下划线前缀的参数。
     files: ['**/*.{ts,mts,tsx,vue}'],
     rules: {
-      // JbUpload / JbExcel / Cell 三个组件用的是不带 lang 的 <script>（tsconfig 里
+      // JbUpload 组件用的是不带 lang 的 <script>（tsconfig 里
       // 对应开了 allowJs），这是有意保留的，不强制它们改成 TS。
       'vue/block-lang': 'off',
       '@typescript-eslint/no-explicit-any': 'off',

@@ -61,7 +61,6 @@ Node 22+，用 yarn。装得慢就 `yarn config set registry https://registry.np
 | 路径 | 处理 |
 |---|---|
 | `src/package/miniapp-disable/` | 小程序登录 + 支付的参考实现，默认不注册。**启用前要先自己建 `mp_user` 和 `order` 模块**（它依赖的模型脚手架里没有）；不做小程序就整个删 |
-| `src/package/form/` | 动态表单 + PDF 导出。不用就删，**同时删 `util/pdfmake/`（约 46MB，大头是中文字体）** |
 | `src/openai/` | 不接 AI 就删 |
 | `src/localization/` | 不做多语言可以留着不管，开销很小 |
 | `cert/` | 空的微信支付证书占位。启用小程序支付前换成自己的 `apiclient_cert.p12`，用不到就删 |
@@ -71,10 +70,9 @@ Node 22+，用 yarn。装得慢就 `yarn config set registry https://registry.np
 
 | 路径 | 处理 |
 |---|---|
-| `src/views/example/` + `src/router/example.ts` + 菜单里的「功能示例」 | 不用「在线表格」就删 |
+| `src/views/example/` + `src/router/example.ts` + 菜单里的「功能示例」 | 按项目需要选用资料管理和 Agent 对话示例 |
 | `src/dict/index.ts` | 把 `activityStatusDict` / `accountStatusDict` 之外的枚举换成本项目的 |
 | `src/layout/components/AppMenu.vue` | 顶栏标题读 `VITE_APP_TITLE`，不用改死字符串 |
-| `src/libs/externalApi.ts` | 只被「在线表格」的 API 选项功能用到，不用 JbExcel 就可以连组件一起删 |
 
 删之前先 `grep` 一遍引用，别删出编译错误。
 

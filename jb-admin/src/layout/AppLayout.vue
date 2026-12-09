@@ -10,7 +10,7 @@
     <main class="route-viewport">
       <router-view v-slot="{ Component }">
         <keep-alive :include="pages.keepAlive" :max="10">
-          <component :is="Component" :key="route.meta.key || route.fullPath" />
+          <component :is="Component" :key="viewKey" />
         </keep-alive>
       </router-view>
     </main>
@@ -30,6 +30,9 @@ import SideMenu from './components/SideMenu.vue'
 import { usePageStore } from '@/stores/page'
 import { useLayoutStore } from '@/stores/layout'
 const route = useRoute()
+const viewKey = computed(() => route.name === 'AgentChat'
+  ? JSON.stringify([route.path,route.query.project,route.query.source])
+  : route.meta.key || route.fullPath)
 const pages = usePageStore()
 const layout = useLayoutStore()
 const navOpen = ref(false)

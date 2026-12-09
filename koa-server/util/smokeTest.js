@@ -9,7 +9,6 @@
  */
 const { spawn } = require('child_process');
 const path = require('path');
-const fs = require('fs');
 const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 
@@ -285,59 +284,6 @@ async function main() {
   await DEL(`/notification?id=${notis.map((n) => n._id).join(',')}`);
   j = await GET('/notification');
   check('DEL /notification 删除通知', j.data.totalNum === 0, `剩余 ${j.data.totalNum}`);
-
-  // ============ 表单 + PDF ============
-  group('表单 form / PDF');
-  j = await POST('/form', {
-    title: '冒烟表单', form: { rows: 1 }, type: 'checklist', module: 'smoke', desc: '冒烟用',
-  });
-  const formId = j.data && j.data._id;
-  check('POST /form 创建表单', j.code === 200 && !!formId, JSON.stringify(j).slice(0, 150));
-
-  j = await GET('/form?type=checklist');
-  check('新声明的 form.type 可作为查询条件', j.code === 200 && j.data.totalNum === 1, `total=${j.data.totalNum}`);
-  j = await GET('/form?module=smoke');
-  check('新声明的 form.module 可作为查询条件', j.code === 200 && j.data.totalNum === 1, `total=${j.data.totalNum}`);
-
-  j = await GET('/form?pageSize=10');
-  check('GET /form 列表', j.code === 200 && j.data.totalNum >= 1, `total=${j.data.totalNum}`);
-
-  j = await GET(`/form/${formId}`);
-  check(
-    'GET /form/:id 详情（记录在顶层 + versionList）',
-    j.code === 200 && j.data._id === formId && Array.isArray(j.data.versionList),
-    JSON.stringify(j.data).slice(0, 120),
-  );
-
-  j = await PUT('/form', { _id: formId, title: '冒烟表单-改' });
-  check('PUT /form 更新', j.code === 200, JSON.stringify(j).slice(0, 120));
-
-  j = await POST(`/form/${formId}/copy`);
-  check('POST /form/:id/copy 复制表单', j.code === 200, JSON.stringify(j).slice(0, 150));
-  const copyId = j.data && j.data._id;
-
-  // 单元格结构：{ attributes: { id, text, type, ... }, rows, cols, width, height }
-  const cell = (id, text) => ({
-    rows: 1,
-    cols: 1,
-    width: 200,
-    height: 30,
-    attributes: {
-      id, text, type: 'text', align: 'center', valign: 'middle',
-    },
-  });
-  const tBody = [[cell('c1', '项目'), cell('c2', '中文内容')]];
-  j = await POST('/form/preview', { tBody, orientation: 'portrait' });
-  const pdfPath = j.data;
-  const pdfOk = j.code === 200 && typeof pdfPath === 'string' && pdfPath.endsWith('.pdf')
-    && fs.existsSync(path.join(ROOT, 'public', pdfPath));
-  check('POST /form/preview 生成 PDF', pdfOk, typeof pdfPath === 'string' ? pdfPath : JSON.stringify(j).slice(0, 200));
-  if (pdfOk) fs.unlinkSync(path.join(ROOT, 'public', pdfPath));
-
-  j = await POST('/form/preview', { tBody: [] });
-  check('POST /form/preview 空 tBody 明确报错', j.code === 400, j.message);
-
-  await DEL(`/form?id=${[formId, copyId].filter(Boolean).join(',')}`);
 
   // ============ 部门 ============
   group('部门 department');

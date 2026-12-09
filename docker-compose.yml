@@ -1,4 +1,4 @@
-# 一体化部署：一个 app 容器（API + 后台）+ 一个 mongo 容器
+# 单机部署：app、mongo、embedding，可按需启用会话沙盒
 #
 #   cp .env.example .env     # 填 JWT_SECRET
 #   docker compose up -d --build
@@ -24,17 +24,68 @@ services:
       # 没设置就直接报错退出，避免带着可预测的密钥上线
       JWT_SECRET: ${JWT_SECRET:?请先复制 .env.example 为 .env 并设置一个随机的 JWT_SECRET}
       AGENT_API_KEY: ${AGENT_API_KEY:-}
-      AGENT_MODEL: ${AGENT_MODEL:-gpt-4.1-mini}
+      AGENT_MODEL: ${AGENT_MODEL:-}
       AGENT_BASE_URL: ${AGENT_BASE_URL:-}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-http://embedding:8080/v1}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-small-zh-v1.5}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      SANDBOX_URL: ${SANDBOX_URL:-http://sandbox-broker:18087}
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
+      EMBEDDING_REVISION: ${EMBEDDING_REVISION:-75c43b0-int8}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.42}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       ADMINS: ${ADMINS:-admin}
       SINGLE_SESSION: ${SINGLE_SESSION:-false}
       # 需要 Redis 缓存时，把下面的 redis 服务一起打开
       # REDIS_URL: redis://redis:6379/0
+    networks: [default, sandbox-control]
     volumes:
       - uploads:/app/data/upload
       - logs:/app/logs
     depends_on:
       - mongo
+      - embedding
+    restart: unless-stopped
+
+  # One-shot dependency builds and verifies the exact execution image used by the broker.
+  sandbox-image:
+    profiles: [sandbox]
+    build: ./sandbox
+    image: ${COMPOSE_PROJECT_NAME}-session-python:local
+    entrypoint: ["python", "-I", "-B", "-c", "import PIL, pptx, reportlab, pypdf, openpyxl, docx"]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  sandbox-broker:
+    profiles: [sandbox]
+    build:
+      context: ./sandbox
+      dockerfile: broker.Dockerfile
+    environment:
+      SANDBOX_BIND: 0.0.0.0
+      SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
+      SANDBOX_IMAGE: ${COMPOSE_PROJECT_NAME}-session-python:local
+      SANDBOX_MAX_CONCURRENT: ${SANDBOX_MAX_CONCURRENT:-2}
+      SANDBOX_RUNTIME: ${SANDBOX_RUNTIME:-}
+    depends_on:
+      sandbox-image:
+        condition: service_completed_successfully
+    networks: [sandbox-control]
+    volumes:
+      - type: bind
+        source: ${SANDBOX_DOCKER_SOCKET:-/var/run/docker.sock}
+        target: /var/run/docker.sock
+        bind:
+          create_host_path: false
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+  embedding:
+    build: ./embedding
     restart: unless-stopped
 
   mongo:
@@ -51,6 +102,10 @@ services:
   #   restart: unless-stopped
   #   volumes:
   #     - redisdata:/data
+
+networks:
+  sandbox-control:
+    internal: true
 
 volumes:
   uploads:

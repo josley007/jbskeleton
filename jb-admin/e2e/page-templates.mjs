@@ -26,15 +26,69 @@ const password = randomUUID() + 'Aa1'
 const children = []
 let browser
 let modelRequest
+const partialReply = Promise.withResolvers()
+const interruptedReply = Promise.withResolvers()
+let interruptedOnce = false
 const modelServer = httpServer(async (req, res) => {
   if (req.url !== '/v1/chat/completions') { res.writeHead(404).end(); return }
   const chunks = []
   for await (const chunk of req) chunks.push(chunk)
   modelRequest = JSON.parse(Buffer.concat(chunks).toString())
   res.writeHead(200, { 'Content-Type': 'text/event-stream' })
-  const packet = { choices: [{ index: 0, delta: { content: '测试摘要已生成' }, finish_reason: null }] }
+  let delta = { content: '测试摘要已生成' }
+  let finish = 'stop'
+  if (modelRequest.tools?.some(t => t.function?.name === 'read_entry')) {
+    const sourceId = JSON.stringify(modelRequest.messages.find(m => m.role === 'user')?.content || '').match(/[0-9a-f]{24}/)?.[0]
+    const results = modelRequest.messages.filter(m => m.role === 'tool')
+    if (sourceId && results.length < 2) {
+      const name = results.length ? 'save_knowledge' : 'read_entry'
+      const args = results.length ? { title:'验证知识', body:'设备在蓝灯亮起后完成重连', sourceId } : { id:sourceId }
+      delta = { tool_calls:[{ index:0, id:'call_'+name, type:'function', function:{ name, arguments:JSON.stringify(args) } }] }
+      finish = 'tool_calls'
+    }
+  }
+  const lastUser = modelRequest.messages.findLastIndex(message => message.role === 'user')
+  const searchQuestion = ['请用知识库检索蓝灯','机器何时重新联机？','土星的卫星有哪些？'].find(q =>
+    JSON.stringify(modelRequest.messages[lastUser]?.content).includes(q))
+  if (modelRequest.tools?.some(t => t.function?.name === 'search_knowledge')
+    && searchQuestion
+    && !modelRequest.messages.slice(lastUser+1).some(message => message.role === 'tool')) {
+    delta = {tool_calls:[{index:0,id:'call_'+randomUUID(),type:'function',function:{name:'search_knowledge',arguments:JSON.stringify({query:searchQuestion})}}]}
+    finish = 'tool_calls'
+  }
+  const userContent = JSON.stringify(modelRequest.messages[lastUser]?.content)
+  if (userContent?.includes('请记住设备代号青柚')) {
+    res.write('data: '+JSON.stringify({choices:[{index:0,delta:{content:'测试摘'},finish_reason:null}]})+'\n\n')
+    await partialReply.promise
+    delta = {content:'要已生成'}
+  }
+  if (userContent?.includes('验证流式断线恢复') && !interruptedOnce) {
+    interruptedOnce = true
+    res.write('data: '+JSON.stringify({ choices:[{index:0,delta:{content:'未完成片段'},finish_reason:null}] })+'\n\n')
+    await interruptedReply.promise
+  }
+  if (userContent?.includes('验收会话工作区') && modelRequest.tools?.some(t=>t.function.name==='run_python')
+      && !modelRequest.messages.slice(lastUser+1).some(m=>m.role==='tool')) {
+    const code = userContent.includes('续写')
+      ? "from pathlib import Path\np=Path('notes.txt')\nassert p.read_text()=='first'\np.write_text('second')"
+      : "from pathlib import Path\nfrom reportlab.pdfgen import canvas\nfrom pptx import Presentation\nfrom PIL import Image\nPath('notes.txt').write_text('first')\nc=canvas.Canvas('report.pdf'); c.drawString(50,100,'sandbox'); c.save()\nPresentation().save('report.pptx')\nImage.new('RGB',(24,24)).save('preview.png')"
+    delta = {tool_calls:[{index:0,id:'call_'+randomUUID(),type:'function',function:{name:'run_python',arguments:JSON.stringify({code})}}]}
+    finish = 'tool_calls'
+  }
+  if (userContent?.includes('验证点击停止')) {
+    res.write('data: '+JSON.stringify({choices:[{index:0,delta:{content:'等待停止'},finish_reason:null}]})+'\n\n')
+    await once(res,'close')
+    return
+  }
+  if (userContent?.includes('读取附件验收') && modelRequest.tools?.some(t=>t.function.name==='run_python')
+      && !modelRequest.messages.slice(lastUser+1).some(m=>m.role==='tool')) {
+    const code="from PIL import Image\nim=Image.open('输入 (1).png')\nim.resize((13,17)).save('scaled.png')"
+    delta={tool_calls:[{index:0,id:'call_'+randomUUID(),type:'function',function:{name:'run_python',arguments:JSON.stringify({code})}}]}
+    finish='tool_calls'
+  }
+  const packet = { choices: [{ index: 0, delta, finish_reason: null }] }
   res.write('data: ' + JSON.stringify(packet) + '\n\n')
-  res.end('data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n')
+  res.end('data: '+JSON.stringify({ choices:[{ index:0, delta:{}, finish_reason:finish }] })+'\n\ndata: [DONE]\n\n')
 })
 
 async function freePort() {
@@ -48,6 +102,7 @@ async function freePort() {
 function start(cwd, args, env) {
   const child = spawn(process.execPath, args, { cwd, env: { ...process.env, ...env }, stdio: 'ignore', windowsHide: true })
   children.push(child)
+  return child
 }
 const apiPort = await freePort()
 const uiPort = await freePort()
@@ -72,10 +127,18 @@ try {
   modelServer.listen(0, '127.0.0.1')
   await once(modelServer, 'listening')
   await db.connect()
-  start(server, ['app.js'], { NODE_ENV: 'compose', MONGO_URL: mongo.href, JWT_SECRET: randomUUID(),
+  const serverEnv = { NODE_ENV: 'compose', MONGO_URL: mongo.href, JWT_SECRET: randomUUID(),
     AGENT_API_KEY: 'local-test-only', AGENT_MODEL: 'gpt-4.1-mini',
+    EMBEDDING_BASE_URL: process.env.TEST_EMBEDDING_BASE_URL || 'http://127.0.0.1:18085/v1',
     AGENT_BASE_URL: 'http://127.0.0.1:' + modelServer.address().port + '/v1',
-    ADMIN_PASSWORD: password, PORT: String(apiPort), UPLOAD_DIR: path.join(work, 'uploads') })
+    ADMIN_PASSWORD: password, PORT: String(apiPort), UPLOAD_DIR: path.join(work, 'uploads') }
+  if (process.env.TEST_AGENT_SANDBOX === '1') {
+    const port = await freePort()
+    serverEnv.SANDBOX_URL = 'http://127.0.0.1:'+port
+    serverEnv.SANDBOX_TOKEN = randomUUID()
+    start(path.resolve(server,'../sandbox'),['broker.cjs'],{SANDBOX_PORT:String(port),SANDBOX_TOKEN:serverEnv.SANDBOX_TOKEN})
+  }
+  const apiProcess = start(server, ['app.js'], serverEnv)
   start(admin, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(uiPort), '--strictPort'],
     { VITE_APP_BASE_API: api, VITE_APP_MOCK: 'false' })
   let token
@@ -233,9 +296,280 @@ try {
   await page.locator('.el-message-box .el-button--primary').click()
   await page.getByRole('link', { name: '已修改字典' }).waitFor({ state: 'hidden' })
   assert.equal(await db.db(database).collection('dicts').countDocuments({ value: 'check' }), 0)
+  await page.goto(site + '/example/agent-chat')
+  const composer = page.getByRole('textbox', { name: '消息' })
+  const choices = page.getByRole('combobox', { name: '选择模型' })
+  const replies = page.locator('.message.assistant .reply')
+  const firstQuestion = '请记住设备代号青柚'
+  await composer.fill(firstQuestion)
+  await button('发送').click()
+  await page.getByLabel('正在生成的回答').getByText('测试摘',{exact:true}).waitFor()
+  assert.equal(await replies.count(),0)
+  await page.waitForURL(url=>!!url.searchParams.get('session'))
+  await page.reload()
+  await page.getByLabel('正在生成的回答').getByText('测试摘',{exact:true}).waitFor()
+  partialReply.resolve()
+  await replies.first().waitFor()
+  assert.equal((await replies.first().innerText()).trim(),'测试摘要已生成')
+  assert.equal(await page.getByLabel('正在生成的回答').count(),0)
+  assert.equal(modelRequest.model, 'gpt-4.1-mini')
+  await choices.selectOption('gpt-4.1')
+  await composer.fill('设备代号是什么？')
+  await composer.press('Enter')
+  await replies.nth(1).waitFor()
+  assert.equal(modelRequest.model, 'gpt-4.1')
+  assert.ok(JSON.stringify(modelRequest.messages).includes(firstQuestion))
+  assert.ok(JSON.stringify(modelRequest.messages).includes('测试摘要已生成'))
+  await button('新对话').click()
+  await page.getByRole('heading', { name: '开始这段对话' }).waitFor()
+  await composer.fill('独立会话的第一条消息')
+  await button('发送').click()
+  await replies.first().waitFor()
+  assert.ok(!JSON.stringify(modelRequest.messages).includes(firstQuestion))
+  await page.getByRole('navigation', { name: '会话列表' }).getByRole('button', { name: new RegExp(firstQuestion) }).click()
+  await replies.nth(1).waitFor()
+  await page.reload()
+  await replies.nth(1).waitFor()
+  assert.equal(await choices.inputValue(), 'gpt-4.1')
+  const sessions = await fetch(api + '/agent/sessions', { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json())
+  const sessionId = sessions.data.find(s => s.title === firstQuestion)._id
+  const messagesRoute = '/agent/sessions/' + sessionId + '/messages'
+  const detail = await fetch(api + '/agent/sessions/' + sessionId, { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json())
+  const [turn] = detail.data.turns
+  const duplicate = await post(messagesRoute, { model: turn.model, text: turn.question, requestId: turn.requestId, version: 0 }, token)
+  assert.equal(duplicate.data.turns.length, 2)
+  const stale = await post(messagesRoute, { model: turn.model, text: '过期版本', requestId: randomUUID(), version: 0 }, token)
+  assert.equal(stale.code, 409)
+  assert.equal((await post(messagesRoute, { text: '匿名请求' })).code, 401)
+  await page.route(api + messagesRoute, route => route.fulfill({ json: { code: 502, message: '模型回复失败' } }), { times: 1 })
+  await composer.fill('重试验证')
+  await button('发送').click()
+  await page.getByRole('alert').filter({ hasText: '模型回复失败' }).waitFor()
+  await page.waitForFunction(() => document.querySelector('textarea[aria-label="消息"]').value === '重试验证')
+  await button('发送').click()
+  await replies.nth(2).waitFor()
+  await page.setViewportSize({ width: 390, height: 620 })
+  await page.getByRole('combobox', { name: '选择会话' }).waitFor()
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
+  const sendBox = await button('发送').boundingBox()
+  assert.ok(sendBox && sendBox.y + sendBox.height <= 620)
+  await page.goto(site + '/example/table')
+  await page.waitForURL(url => url.pathname.endsWith('/404'))
+  assert.equal(await db.db(database).collection('apis').countDocuments({
+    path: /^\/form(?:\/|$)/, deprecated: { $ne: true }
+  }), 0)
+  await page.goto(site + '/example/projects')
+  await button('新建项目').click()
+  const modal = page.getByRole('dialog')
+  await modal.getByLabel('项目名称').fill('重连验收')
+  await modal.getByLabel('项目目标').fill('验证蓝灯重连')
+  await button('保存').click()
+  await page.getByRole('heading', {name:'重连验收'}).waitFor()
+  const projectUrl = page.url()
+  const projectId = projectUrl.split('/').at(-1)
+  await button('添加资料').click()
+  await modal.locator('input[type=file]').setInputFiles({name:'验证记录.md',mimeType:'text/markdown',buffer:Buffer.from('设备在蓝灯亮起后完成重连')})
+  await button('保存').click()
+  await page.getByRole('heading',{name:'验证记录.md'}).waitFor()
+  await button('请 Agent 整理为知识').click()
+  await button('发送').click()
+  await replies.first().waitFor()
+  assert.ok(JSON.stringify(modelRequest.messages).includes('设备在蓝灯亮起后完成重连'))
+  const get = path => fetch(api+path,{headers:{ Authorization:'Bearer '+token }}).then(r=>r.json())
+  const sessionsPath = '/agent/sessions?project='+projectId
+  const saved = (await get(sessionsPath)).data[0]
+  assert.equal(saved.storage, 'mongodb')
+  assert.equal(await page.getByLabel('新会话存储').count(),0)
+  await button('新对话').click()
+  await page.getByRole('heading',{name:'开始这段对话'}).waitFor()
+  await composer.fill('长期保存验证')
+  await button('发送').click()
+  await replies.first().waitFor()
+  const persistent = (await get(sessionsPath)).data.find(s => s.title === '长期保存验证')
+  assert.equal(persistent.storage,'mongodb')
+  const memory = (await post('/agent/sessions',{project:projectId,storage:'memory'},token)).data
+  assert.equal(memory.storage,'memory')
+  assert.equal((await get('/agent/sessions')).data.some(s=>s._id === saved._id),false)
+  const exited = once(apiProcess,'exit')
+  apiProcess.kill()
+  await exited
+  start(server,['app.js'],serverEnv)
+  for(let i=0;i<80;i++) {
+    try { if ((await get(sessionsPath)).code === 200) break } catch { /* restarting */ }
+    await delay(250)
+  }
+  assert.equal((await get('/agent/sessions/'+memory._id)).code,404)
+  assert.equal((await get('/agent/sessions/'+saved._id)).data.turns.length,1)
+  await page.reload()
+  await page.locator('.mine').filter({hasText:'长期保存验证'}).waitFor()
+  await composer.fill('恢复后继续对话')
+  await button('发送').click()
+  await replies.nth(1).waitFor()
+  assert.equal((await get('/agent/sessions/'+persistent._id)).data.turns.length,2)
+  const foreignId = new (requireServer('mongoose').Types.ObjectId)()
+  const ownerId = new (requireServer('mongoose').Types.ObjectId)()
+  await db.db(database).collection('agentprojects').insertOne({_id:foreignId,owner:ownerId,name:'其他账号的项目'})
+  assert.equal((await get('/agent/projects/'+foreignId+'/entries')).code,404)
+  assert.equal((await post('/agent/sessions',{project:String(foreignId)},token)).code,404)
+  assert.equal((await get('/agent/projects')).data.some(p=>p._id === String(foreignId)),false)
+  await page.goto(projectUrl)
+  await page.getByRole('button',{name:'知识库 · 1'}).click()
+  await page.getByRole('heading',{name:'验证知识'}).waitFor()
+  await page.locator('.origin button').click()
+  await page.getByRole('heading',{name:'验证记录.md'}).waitFor()
+  await post('/agent/projects/'+projectId+'/entries',{kind:'source',title:'周报附录',body:'食堂在周四供应牛肉面和苹果。'},token)
+  const indexed = await db.db(database).collection('agentprojectentries').findOne({title:'验证记录.md'})
+  assert.ok(indexed.vectorVersion && indexed.vectors[0].vector.length() > 128)
+  await page.goto(site + '/example/agent-chat')
+  await page.getByLabel('当前项目').selectOption(projectId)
+  await page.waitForURL(url => url.pathname.endsWith('/example/agent-chat') && url.searchParams.get('project') === projectId)
+  assert.equal(await page.getByLabel('仅依据资料回答').count(),0)
+  await button('新对话').click()
+  await page.getByRole('heading',{name:'开始这段对话'}).waitFor()
+  await composer.fill('机器何时重新联机？')
+  await button('发送').click()
+  await page.locator('[aria-label="检索到的原文"] summary').filter({hasText:'验证记录.md'}).click()
+  assert.ok(JSON.stringify(modelRequest.messages).includes('设备在蓝灯亮起后完成重连'))
+  assert.ok(modelRequest.tools.some(t => t.function.name === 'search_knowledge'))
+  await page.getByRole('link',{name:'查看原文位置'}).first().click()
+  assert.equal(await page.locator('mark').innerText(),'设备在蓝灯亮起后完成重连')
+  await button('编辑').click()
+  await modal.getByLabel('正文',{exact:true}).fill('替换后的记录：只有绿灯状态代表完成。')
+  await button('保存').click()
+  await page.getByText('原文版本已更新。对话中保留了回答时的片段。').waitFor()
+  await button('打开 Agent').click()
+  await replies.first().waitFor()
+  await composer.fill('土星的卫星有哪些？')
+  const [unrelated] = await Promise.all([
+    page.waitForResponse(r => r.url().endsWith('/messages') && r.request().method()==='POST'),
+    button('发送').click()
+  ])
+  assert.ok(unrelated.headers()['content-type'].includes('application/x-ndjson'))
+  await replies.nth(1).waitFor()
+  const unrelatedSessionId = new URL(unrelated.url()).pathname.split('/').at(-2)
+  assert.equal((await get('/agent/sessions/'+unrelatedSessionId)).data.turns.at(-1).question,'土星的卫星有哪些？')
+  assert.equal(await page.locator('.message.assistant').nth(1).locator('[aria-label="检索到的原文"]').count(),0)
+  await page.reload()
+  await page.locator('[aria-label="检索到的原文"] summary').filter({hasText:'验证记录.md'}).waitFor()
+  await page.goto(projectUrl+'/chat?ask=library&session='+saved._id)
+  await page.waitForURL(url=>url.pathname.endsWith('/example/agent-chat') && url.searchParams.get('session')===saved._id)
+  await page.locator('.mine').filter({hasText:'提炼关键知识'}).waitFor()
+  await page.goto(projectUrl)
+  const knowledgeSwitch = page.getByRole('switch',{name:'启用 Agent 知识库检索'})
+  assert.equal(await knowledgeSwitch.isChecked(),true)
+  await button('打开 Agent').click()
+  await button('新对话').click()
+  await page.getByRole('heading',{name:'开始这段对话'}).waitFor()
+  await composer.fill('请用知识库检索蓝灯')
+  await button('发送').click()
+  await page.getByText('已调用知识库检索 · 1 次').waitFor()
+  await page.locator('summary').filter({hasText:'验证知识 · 知识库'}).click()
+  await page.locator('details[open]').getByRole('link',{name:'查看原文位置'}).click()
+  await page.getByRole('heading',{name:'验证知识'}).waitFor()
+  assert.equal(await page.getByRole('button',{name:'知识库 · 1'}).getAttribute('aria-pressed'),'true')
+  await Promise.all([page.waitForResponse(r=>r.url().endsWith('/tools/knowledge') && r.request().method()==='PUT'),knowledgeSwitch.click()])
+  await page.reload()
+  assert.equal(await knowledgeSwitch.isChecked(),false)
+  await button('打开 Agent').click()
+  await button('新对话').click()
+  await page.getByRole('heading',{name:'开始这段对话'}).waitFor()
+  await composer.fill('请用知识库检索蓝灯')
+  await button('发送').click()
+  await replies.first().waitFor()
+  assert.ok(!modelRequest.tools.some(t=>t.function.name==='search_knowledge'))
+  assert.equal(await page.locator('.evidence').count(),0)
+  const recovery = (await post('/agent/sessions',{},token)).data
+  const route = '/agent/sessions/'+recovery._id+'/messages'
+  const request = {model:recovery.model,version:0,requestId:randomUUID(),text:'验证流式断线恢复'}
+  const abort = new AbortController()
+  const response = await fetch(api+route,{method:'POST',signal:abort.signal,
+    headers:{Authorization:'Bearer '+token,Accept:'application/x-ndjson','Content-Type':'application/json'},
+    body:JSON.stringify(request)})
+  const first = await response.body.getReader().read()
+  assert.equal(JSON.parse(new TextDecoder().decode(first.value)).type,'delta')
+  abort.abort()
+  const sessionCollection = db.db(database).collection('agentchatsessions')
+  const selector = {_id:new (requireServer('mongoose').Types.ObjectId)(recovery._id)}
+  let recoveredSession = await sessionCollection.findOne(selector)
+  assert.ok(recoveredSession?.lockId,'closing the connection keeps the run active')
+  assert.equal((await get('/agent/sessions/'+recovery._id)).data.progress.text,'未完成片段')
+  interruptedReply.resolve()
+  for (let i=0; recoveredSession?.lockId && i<80; i++) {
+    await delay(100)
+    recoveredSession = await sessionCollection.findOne(selector)
+  }
+  assert.ok(recoveredSession && !recoveredSession.lockId,'completed run releases its lock')
+  assert.equal(recoveredSession.turns.length,1)
+  const retry = await post(route,request,token)
+  assert.equal(retry.data.turns.length,1)
+  assert.equal((await post(route,request,token)).data.version,1)
+  await page.goto(site+'/example/agent-chat?session='+recovery._id)
+  await composer.fill('验证点击停止')
+  await button('发送').click()
+  await page.getByLabel('正在生成的回答').waitFor()
+  await button('停止生成').click()
+  await page.getByText('已停止生成',{exact:true}).waitFor()
+  assert.equal((await get('/agent/sessions/'+recovery._id)).data.turns.length,1)
+  if (process.env.TEST_AGENT_SANDBOX === '1') {
+    await composer.fill('验收会话工作区')
+    await button('发送').click()
+    await button('查看会话文件').click()
+    await page.getByRole('button',{name:/preview.png/}).click()
+    await page.getByRole('img',{name:'preview.png'}).waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog',{name:'preview.png'}).waitFor({state:'hidden'})
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog',{name:'会话文件'}).waitFor({state:'hidden'})
+    await page.setViewportSize({width:1320,height:800})
+    await page.getByRole('complementary',{name:'会话文件'}).waitFor()
+    const file = (session,name)=>get('/agent/sessions/'+session+'/file?name='+encodeURIComponent(name))
+    const read = async name => Buffer.from((await file(recovery._id,name)).data.data,'base64')
+    assert.equal((await read('report.pdf')).subarray(0,4).toString(),'%PDF')
+    assert.equal((await read('report.pptx')).subarray(0,2).toString(),'PK')
+    assert.equal((await read('notes.txt')).toString(),'first')
+    assert.equal((await file(saved._id,'notes.txt')).code,404)
+    const {insertedId:otherSession} = await sessionCollection.insertOne({owner:ownerId,model:recovery.model,workspace:[{name:'notes.txt',data:'Zmlyc3Q='}]})
+    assert.equal((await file(otherSession,'notes.txt')).code,404)
+    await composer.fill('验收会话工作区续写')
+    await button('发送').click()
+    await replies.nth(2).waitFor()
+    assert.equal((await read('notes.txt')).toString(),'second')
+    const original = await read('preview.png')
+    const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="20" height="12"><rect width="20" height="12" fill="blue"/></svg>')
+    const attachments = [{name:'输入 (1).png',data:original.toString('base64')},{name:'diagram.svg',data:svg.toString('base64')}]
+    const field = page.getByLabel('选择会话附件')
+    await field.setInputFiles(attachments.map((f,i)=>({name:f.name,mimeType:i?'image/svg+xml':'image/png',buffer:Buffer.from(f.data,'base64')})))
+    await page.getByRole('button',{name:'移除 diagram.svg'}).waitFor()
+    await composer.fill('读取附件验收')
+    await button('发送').click()
+    await page.getByRole('button',{name:/scaled.png/}).click()
+    const scaled = page.getByRole('img',{name:'scaled.png'})
+    await scaled.waitFor()
+    await scaled.evaluate(async img=>{await img.decode();if(img.naturalWidth!==13 || img.naturalHeight!==17)throw Error('incorrect image dimensions')})
+    await button('原始尺寸').click()
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await page.getByRole('button',{name:/diagram.svg/}).click()
+    await page.getByRole('img',{name:'diagram.svg'}).evaluate(async img=>{await img.decode();if(img.naturalWidth!==20)throw Error('SVG preview failed')})
+    await page.keyboard.press('Escape')
+    assert.deepEqual(await read('输入 (1).png'),original)
+    const detail=(await get('/agent/sessions/'+recovery._id)).data
+    const turn=detail.turns.at(-1)
+    assert.deepEqual(turn.attachments,attachments.map(f=>f.name))
+    const replay={text:turn.question,requestId:turn.requestId,model:turn.model,version:detail.version-1,attachments}
+    assert.equal((await post(route,replay,token)).code,200)
+    assert.equal((await post(route,{...replay,attachments:[]},token)).code,409)
+    const next={...replay,requestId:randomUUID(),version:detail.version}
+    assert.equal((await post(route,{...next,attachments:[{name:'../bad',data:'YQ=='}]},token)).code,400)
+    assert.equal((await post(route,{...next,attachments:[{name:'输入 (1).png',data:'YQ=='}]},token)).code,409)
+    assert.deepEqual(await read('输入 (1).png'),original)
+    console.log('PASS user attachment upload, sandbox image edits, SVG preview, durable message references and replay protection')
+  }
   assert.deepEqual(errors, [])
-  console.log('PASS generator, pagination, full-page CRUD, discard, retry, attachments, deep links and narrow viewport')
+  console.log('PASS page templates, reload during generation, explicit cancellation, project tools and MongoDB restart recovery')
 } finally {
+  partialReply.resolve()
+  interruptedReply.resolve()
   modelServer.close()
   await browser?.close()
   for (const child of children.reverse()) {

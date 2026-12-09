@@ -141,15 +141,6 @@
 
 # 二、仍然存在
 
-## 🟡 1. `util/pdfmake` 仍占 46MB
-
-冗余文件已经清掉，剩下的大头是 `vfs_fonts.js`（43.7MB，中文字体的 base64 内嵌数据）和
-`pdfmake.js`（2.9MB）。这是「PDF 里要能写中文」的必要成本。
-**不做动态表单 / PDF 导出的话，删掉 `src/package/form/` 和 `util/pdfmake/` 就能全部省掉。**
-
-> 注意：git 历史里还留着优化前那 98MB。介意仓库体积的话，分发时按
-> `jb-init-project` 的做法用 robocopy 排除 `.git`，或者 `rm -rf .git && git init` 重开。
-
 ## 🟢 2. 系统设置页还没有
 
 `Api` / `Right` 已经有「权限管理」页了。系统设置页没做，也没有对应的后端模型 ——
@@ -167,7 +158,7 @@
 
 保留了两处，都是有用的参考，不是残留：
 
-- 前端 `src/views/example/`：「在线表格」(JbExcel) 的功能演示
+- 前端 `src/views/example/`：资料管理与 Agent 对话示例
 - 后端 `src/package/*-disable/`：小程序登录、会员、订单的参考实现，默认不注册
 
 起新项目时按 `jb-init-project` skill 决定留不留。
@@ -177,20 +168,6 @@
 `vite.config.ts` 没有注册 `unplugin-auto-import` / `unplugin-vue-components`，
 **这是有意保持的约定**：显式 import 对人和 agent 都更好读。
 所有 `ref`、`onMounted`、`ElMessage`、图标都要显式 import。
-
-## 🟢 6. 表单解析器会执行管理员写的代码
-
-`src/libs/externalApi.ts` 的 `parseApiResponse` 用 `new Function` 执行「在线表格」里
-管理员填写的解析器代码。信任级别 = 能进后台配表单的人。
-不要把不受信任来源的解析器代码存进库里。
-
-## 🟡 7. 在线表格的单元格组件还有旧写法
-
-`.native` 修饰符已经改掉（见第 69 条）。`src/components/JbExcel/Cell/Cell.vue` 仍是示例级代码：
-直接改 props（`vue/no-mutating-props`），还有一处 `v-else-if` 被前面的条件盖住、永远执行不到。
-
-功能上目前正常（`yarn build` 和 `yarn e2e` 都过），但真要改这个文件之前建议先把这几条理顺。
-后端 `npx eslint src/ util/*.js` 是 0 error。
 
 ## 🟢 8. 入口 chunk 仍偏大
 
