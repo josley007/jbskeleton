@@ -49,6 +49,6 @@ import { routes as orderRoutes } from '@/views/business/order/routes'
 
 ## 回归验收
 
-在 `jb-admin` 运行 `npm run build` 和 `npm run e2e:templates`。模板回归需要本机 Chrome 和 MongoDB，默认连接本机 27017；可用 `TEST_MONGO_URL` 指定测试实例。脚本创建独立随机库、临时上传目录及临时服务端口，并在结束时清理。
+在 `jb-admin` 运行 `npm run build` 和 `npm run e2e:templates`。模板回归需要本机 Chrome 和 MongoDB，默认连接本机 27017；可用 `TEST_MONGO_URL` 和 `TEST_EMBEDDING_BASE_URL` 指定本机测试库实例和本机向量服务。脚本生成一次性管理员密码和签名密钥，创建独立随机库、临时上传目录及临时服务端口，并在结束时清理。
 
 重点走一遍第二页进入详情再返回、长文本和多附件保存、图片预览与原文件下载、修改未保存时离开、失败后重试，以及窄窗口下的顶部操作。项目接入自己的字段与权限后，再用实际岗位账号复测。

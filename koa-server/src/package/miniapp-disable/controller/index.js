@@ -87,7 +87,6 @@ function createPayment(order = {}) {
   }).then((data) => wx.payment
     .generateChooseWXPayInfo(data.prepay_id)
     .then((chooseWXPayData) => {
-      log.info('WXpaydata data:', chooseWXPayData);
       return Promise.resolve({
         orderId: data.out_trade_no,
         chooseWXPay: chooseWXPayData,
@@ -194,12 +193,11 @@ async function updateNotifyResult(data) {
     }, {
       processed: true,
     }, (err) => {
-      if (err) log.error(err);
+      if (err) log.error('Payment update failed');
     });
   });
 }
 async function paymentNotify(ctx, next) {
-  log.info('=====payment notify======');
   const xml = await getRawBody(ctx.req, {
     length: ctx.request.length,
     limit: '1mb',
@@ -208,7 +206,6 @@ async function paymentNotify(ctx, next) {
   wx.payment
     .parseNotifyData(xml)
     .then((data) => {
-      log.info(data);
       const {
         sign,
       } = data;
@@ -238,8 +235,8 @@ async function paymentNotify(ctx, next) {
       }
       return Promise.reject(new Error('notify sign not matched!'));
     })
-    .catch((err) => {
-      console.error(err);
+    .catch(() => {
+      log.error('Payment notification failed');
       wx.payment.replyData(false).then((ret) => {
         ctx.body = ret;
       });

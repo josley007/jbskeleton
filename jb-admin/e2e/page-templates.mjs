@@ -11,16 +11,26 @@ import { createServer } from 'node:net'
 import { createServer as httpServer } from 'node:http'
 import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
-import { chromium } from 'playwright-core'
+import { childEnvironment, guardBrowser, launchChrome, localFetch, localUrl } from './local.mjs'
+
+// Assertion diffs, browser errors and driver failures can contain full responses.
+// Keep even setup and cleanup failures out of the default Node exception reporter.
+let stage = 'initialization'
+process.once('uncaughtException', () => {
+  console.error('FAIL page templates - ' + stage)
+  process.exit(1)
+})
 
 const admin = fileURLToPath(new URL('../', import.meta.url))
 const server = path.resolve(admin, '../koa-server')
 const requireServer = createRequire(path.join(server, 'package.json'))
 const { MongoClient } = requireServer('mongoose').mongo
 const database = 'jb_templates_' + randomUUID().replaceAll('-', '')
-const mongo = new URL(process.env.TEST_MONGO_URL || 'mongodb://127.0.0.1:27017')
+const mongo = localUrl(process.env.TEST_MONGO_URL || 'mongodb://127.0.0.1:27017', ['mongodb:'])
+mongo.searchParams.set('directConnection', 'true')
+const embedding = localUrl(process.env.TEST_EMBEDDING_BASE_URL || 'http://127.0.0.1:18085/v1')
 mongo.pathname = '/' + database
-const db = new MongoClient(mongo.href)
+const db = new MongoClient(mongo.href, { dbName: database })
 const work = await mkdtemp(path.join(tmpdir(), 'jb-templates-'))
 const password = randomUUID() + 'Aa1'
 const children = []
@@ -100,7 +110,7 @@ async function freePort() {
   return port
 }
 function start(cwd, args, env) {
-  const child = spawn(process.execPath, args, { cwd, env: { ...process.env, ...env }, stdio: 'ignore', windowsHide: true })
+  const child = spawn(process.execPath, args, { cwd, env: { ...childEnvironment(), ...env }, stdio: 'ignore', windowsHide: true })
   children.push(child)
   return child
 }
@@ -109,13 +119,15 @@ const uiPort = await freePort()
 const api = 'http://127.0.0.1:' + apiPort
 const site = 'http://127.0.0.1:' + uiPort + '/admin'
 async function post(url, body, token) {
-  const response = await fetch(api + url, { method: 'POST', headers: {
+  const response = await localFetch(api + url, { method: 'POST', headers: {
     'Content-Type': 'application/json', ...(token && { Authorization: 'Bearer ' + token })
   }, body: JSON.stringify(body) })
   return response.json()
 }
 try {
-  const generate = args => execFileSync(process.execPath, ['code_generator.js', ...args, 'output=' + work], { cwd: admin })
+  stage = 'code generation'
+  const generate = args => execFileSync(process.execPath, ['code_generator.js', ...args, 'output=' + work],
+    { cwd: admin, env: childEnvironment(), stdio: 'ignore' })
   generate(['name=material', 'parent=example', 'desc=资料', 'mode=page', 'agent=summary'])
   for (const file of await readdir(path.join(work, 'example/material'))) {
     const content = async dir => (await readFile(path.join(dir, file), 'utf8')).replaceAll('\r\n', '\n')
@@ -124,12 +136,13 @@ try {
   generate(['name=small', 'mode=drawer'])
   assert.ok(!(await readdir(path.join(work, 'small'))).includes('SmallEditor.vue'))
 
+  stage = 'local services'
   modelServer.listen(0, '127.0.0.1')
   await once(modelServer, 'listening')
   await db.connect()
   const serverEnv = { NODE_ENV: 'compose', MONGO_URL: mongo.href, JWT_SECRET: randomUUID(),
     AGENT_API_KEY: 'local-test-only', AGENT_MODEL: 'gpt-4.1-mini',
-    EMBEDDING_BASE_URL: process.env.TEST_EMBEDDING_BASE_URL || 'http://127.0.0.1:18085/v1',
+    EMBEDDING_BASE_URL: embedding.href, EMBEDDING_API_KEY: '', REDIS_URL: '', MONGO_URL_AGENDA: mongo.href,
     AGENT_BASE_URL: 'http://127.0.0.1:' + modelServer.address().port + '/v1',
     ADMIN_PASSWORD: password, PORT: String(apiPort), UPLOAD_DIR: path.join(work, 'uploads') }
   if (process.env.TEST_AGENT_SANDBOX === '1') {
@@ -145,7 +158,7 @@ try {
   for (let i = 0; i < 90; i++) {
     try {
       token ||= (await post('/login', { username: 'admin', password })).data?.token
-      if (token && (await fetch(site + '/')).ok) break
+      if (token && (await localFetch(site + '/')).ok) break
     } catch { /* Servers are starting. */ }
     await delay(400)
   }
@@ -154,20 +167,24 @@ try {
   assert.equal((await post('/agent/summary', { text: ' ' }, token)).code, 400)
   const docs = Array.from({ length: 85 }, (_, i) => ({ title: '模板样本 ' + i, desc: '示例正文' }))
   assert.equal((await post('/material', docs, token)).code, 200)
-  browser = await chromium.launch({ channel: 'chrome', headless: true })
-  const page = await browser.newPage({ viewport: { width: 1100, height: 720 }, acceptDownloads: true })
+  stage = 'browser login'
+  browser = await launchChrome()
+  const page = await browser.newPage({ viewport: { width: 1100, height: 720 }, acceptDownloads: true, serviceWorkers: 'block' })
+  await guardBrowser(page.context(), site, api)
   page.setDefaultTimeout(12000)
-  const errors = []
-  page.on('pageerror', error => errors.push(error.message))
+  let errors = 0
+  page.on('pageerror', () => { errors++ })
   const button = name => page.getByRole('button', { name, exact: true })
   const form = page.locator('.editor')
   const title = form.getByRole('textbox', { name: '标题' })
   const body = form.getByRole('textbox', { name: '正文' })
   await page.goto(site + '/login')
+  assert.ok(new URL(page.url()).origin === new URL(site).origin)
   await page.getByPlaceholder('用户名').fill('admin')
   await page.getByPlaceholder('密码').fill(password)
   await button('登录').click()
   await page.waitForURL(url => !url.pathname.endsWith('/login'))
+  stage = 'materials'
   await page.goto(site + '/example/material')
   const link = page.locator('.el-table__row a').first()
   await link.waitFor()
@@ -271,13 +288,14 @@ try {
   await page.goto(detailUrl)
   await page.getByText('记录不存在或已移除').waitFor()
   assert.equal(await db.db(database).collection('materials').countDocuments(), 85)
-  const extra = await fetch(api + '/material?currentPage=500&pageSize=20', {
+  const extra = await localFetch(api + '/material?currentPage=500&pageSize=20', {
     headers: { Authorization: 'Bearer ' + token }
   }).then(response => response.json())
   assert.equal(extra.data.currentPage, 5)
   assert.equal(extra.data.items.length, 5)
 
   // Short settings use the same API adapter with the existing fast-crud drawer.
+  stage = 'dictionary'
   await page.goto(site + '/system/dictionary')
   await button('添加').click()
   const drawer = page.getByRole('dialog').last()
@@ -296,6 +314,7 @@ try {
   await page.locator('.el-message-box .el-button--primary').click()
   await page.getByRole('link', { name: '已修改字典' }).waitFor({ state: 'hidden' })
   assert.equal(await db.db(database).collection('dicts').countDocuments({ value: 'check' }), 0)
+  stage = 'agent chat'
   await page.goto(site + '/example/agent-chat')
   const composer = page.getByRole('textbox', { name: '消息' })
   const choices = page.getByRole('combobox', { name: '选择模型' })
@@ -331,10 +350,10 @@ try {
   await page.reload()
   await replies.nth(1).waitFor()
   assert.equal(await choices.inputValue(), 'gpt-4.1')
-  const sessions = await fetch(api + '/agent/sessions', { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json())
+  const sessions = await localFetch(api + '/agent/sessions', { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json())
   const sessionId = sessions.data.find(s => s.title === firstQuestion)._id
   const messagesRoute = '/agent/sessions/' + sessionId + '/messages'
-  const detail = await fetch(api + '/agent/sessions/' + sessionId, { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json())
+  const detail = await localFetch(api + '/agent/sessions/' + sessionId, { headers: { Authorization: 'Bearer ' + token } }).then(r => r.json())
   const [turn] = detail.data.turns
   const duplicate = await post(messagesRoute, { model: turn.model, text: turn.question, requestId: turn.requestId, version: 0 }, token)
   assert.equal(duplicate.data.turns.length, 2)
@@ -358,6 +377,7 @@ try {
   assert.equal(await db.db(database).collection('apis').countDocuments({
     path: /^\/form(?:\/|$)/, deprecated: { $ne: true }
   }), 0)
+  stage = 'projects and knowledge'
   await page.goto(site + '/example/projects')
   await button('新建项目').click()
   const modal = page.getByRole('dialog')
@@ -375,7 +395,7 @@ try {
   await button('发送').click()
   await replies.first().waitFor()
   assert.ok(JSON.stringify(modelRequest.messages).includes('设备在蓝灯亮起后完成重连'))
-  const get = path => fetch(api+path,{headers:{ Authorization:'Bearer '+token }}).then(r=>r.json())
+  const get = path => localFetch(api+path,{headers:{ Authorization:'Bearer '+token }}).then(r=>r.json())
   const sessionsPath = '/agent/sessions?project='+projectId
   const saved = (await get(sessionsPath)).data[0]
   assert.equal(saved.storage, 'mongodb')
@@ -482,7 +502,7 @@ try {
   const route = '/agent/sessions/'+recovery._id+'/messages'
   const request = {model:recovery.model,version:0,requestId:randomUUID(),text:'验证流式断线恢复'}
   const abort = new AbortController()
-  const response = await fetch(api+route,{method:'POST',signal:abort.signal,
+  const response = await localFetch(api+route,{method:'POST',signal:abort.signal,
     headers:{Authorization:'Bearer '+token,Accept:'application/x-ndjson','Content-Type':'application/json'},
     body:JSON.stringify(request)})
   const first = await response.body.getReader().read()
@@ -565,9 +585,13 @@ try {
     assert.deepEqual(await read('输入 (1).png'),original)
     console.log('PASS user attachment upload, sandbox image edits, SVG preview, durable message references and replay protection')
   }
-  assert.deepEqual(errors, [])
+  assert.equal(errors, 0)
   console.log('PASS page templates, reload during generation, explicit cancellation, project tools and MongoDB restart recovery')
+} catch {
+  console.error('FAIL page templates - ' + stage)
+  process.exitCode = 1
 } finally {
+  stage = 'cleanup'
   partialReply.resolve()
   interruptedReply.resolve()
   modelServer.close()

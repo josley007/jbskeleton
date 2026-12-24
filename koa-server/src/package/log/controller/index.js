@@ -5,11 +5,8 @@
  */
 // 引入表对象
 const Model = require('../model');
-// 查询条件格式化
-const searchQueryFormat = require('../../../../util/searchQueryFormat');
-// 分页方法 传递Model，查询条件
-const pageHelper = require('../../../../util/pageHelper');
-
+const log = require('../../../../util/log');
+const { sanitizeLogWrite } = require('../../../../util/logProcessor');
 const baseController = require('../../../baseController');
 
 /**
@@ -55,10 +52,24 @@ async function getById(ctx) {
     }
 
     ctx.success(record);
-  } catch (error) {
-    console.error('获取API日志详情失败:', error);
+  } catch {
+    log.error('Failed to load api log');
     ctx.error(400, 'Invalid id');
   }
+}
+
+// 通用 CRUD 会直接展开 body。仅给它传递独立的安全副本，保留原 ctx 和响应方法。
+function writeLog(ctx, update) {
+  const { body } = ctx.request;
+  const safe = Array.isArray(body)
+    ? body.map((row) => sanitizeLogWrite(row, update))
+    : sanitizeLogWrite(body, update, update && (ctx.params?.id || ctx.query?._id || ctx.query?.id));
+  if (update && (Array.isArray(safe) ? safe.some((row) => !row._id) : !safe._id)) {
+    return ctx.error(400, 'Invalid id');
+  }
+  const request = Object.create(ctx.request, { body: { value: safe } });
+  const context = Object.create(ctx, { request: { value: request } });
+  return update ? baseController.basePut(context, Model) : baseController.basePost(context, Model);
 }
 
 /**
@@ -70,7 +81,7 @@ async function getById(ctx) {
  * @apiBody {String} title 日志 标题
  * */
 async function create(ctx) {
-  return baseController.basePost(ctx, Model);
+  return writeLog(ctx, false);
 }
 
 /**
@@ -82,7 +93,7 @@ async function create(ctx) {
  * @apiBody {String} _id 日志 id
  * */
 async function update(ctx) {
-  return baseController.basePut(ctx, Model);
+  return writeLog(ctx, true);
 }
 
 /**

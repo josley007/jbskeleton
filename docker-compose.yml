@@ -1,6 +1,6 @@
 # 单机部署：app、mongo、embedding，可按需启用会话沙盒
 #
-#   cp .env.example .env     # 填 JWT_SECRET
+#   node init-compose.js    # 补齐根目录 .env 的凭据
 #   docker compose up -d --build
 #   访问 http://localhost:${APP_PORT}/admin/
 #
@@ -22,7 +22,7 @@ services:
       # mongo 是下面那个服务的名字，容器之间按服务名互访
       MONGO_URL: mongodb://mongo:27017/${DB_NAME:-jbskeleton}
       # 没设置就直接报错退出，避免带着可预测的密钥上线
-      JWT_SECRET: ${JWT_SECRET:?请先复制 .env.example 为 .env 并设置一个随机的 JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?请先运行 node init-compose.js 或提供 JWT_SECRET}
       AGENT_API_KEY: ${AGENT_API_KEY:-}
       AGENT_MODEL: ${AGENT_MODEL:-}
       AGENT_BASE_URL: ${AGENT_BASE_URL:-}
@@ -33,7 +33,7 @@ services:
       SANDBOX_TOKEN: ${SANDBOX_TOKEN:-}
       EMBEDDING_REVISION: ${EMBEDDING_REVISION:-75c43b0-int8}
       RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.42}
-      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?请先运行 node init-compose.js 或提供 ADMIN_PASSWORD}
       ADMINS: ${ADMINS:-admin}
       SINGLE_SESSION: ${SINGLE_SESSION:-false}
       # 需要 Redis 缓存时，把下面的 redis 服务一起打开

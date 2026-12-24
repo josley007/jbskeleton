@@ -42,7 +42,7 @@ node code_generator.js name=order p=business     # 生成页面骨架（参数�
 yarn e2e                                        # 浏览器端到端冒烟
 
 # 部署（在仓库根目录）
-cp .env.example .env                            # 填 JWT_SECRET
+node init-compose.js                            # 在根 .env 补齐缺失的凭据
 docker compose up -d --build                    # http://localhost:8080/admin/
 ```
 
@@ -71,7 +71,8 @@ docker compose up -d --build                    # http://localhost:8080/admin/
 - 前端路径别名 `@` → `jb-admin/src`。
 - 后端默认库 `mongodb://127.0.0.1:27017/jbskeleton`，端口 16000；前端 5173。
   **每个项目必须换独立库名。**
-- 首次启动自动建 `admin` / `JbAdmin@2026`（可用 `ADMIN_PASSWORD` 覆盖）和 `admin`、`user` 两个角色。
+- 首次创建 `admin` 时优先用环境变量 `ADMIN_PASSWORD`。直接开发从 `koa-server/.env.local` 读取，Compose 从根 `.env` 注入。已有账号须在系统内改密。内置角色为 `admin`、`user`。
+- 不打印、提交或转贴真实口令、密钥、令牌和原始响应。升级旧项目时按[历史风险处置](docs/setup.md#历史风险处置)轮换。
 
 ## 已知的坑
 
@@ -81,9 +82,7 @@ docker compose up -d --build                    # http://localhost:8080/admin/
 **环境要求 Node 22+**（Node 20 已 EOL）。密码哈希用 `bcryptjs`，不需要任何原生模块编译。
 
 **验证优先于读代码：**
-- 后端 `cd koa-server && yarn smoke` —— 临时端口 + 临时库跑完 59 个接口（81 项断言），自动清理
-- 前端 `cd jb-admin && yarn e2e` —— 真实浏览器点一遍（18 项断言），自动抓 console 报错和失败请求。
-  测 docker 部署出来的那份：`BASE_URL=http://localhost:8080 yarn e2e`
+- 后端 `cd koa-server && yarn smoke` 使用本机随机测试库和临时端口，结束后自动清理。
+- 前端 `cd jb-admin && yarn e2e` 会写测试数据，只对本机隔离实例运行。检查控制台与请求失败时仅输出检查结果。端口与凭据选择见[本机测试](docs/setup.md#本机测试)。
 
-两个和以前不一样的地方：`JWT_SECRET` 现在是必填项，没配服务起不来；token 会验签，
-旧 token 一律失效。
+`JWT_SECRET` 是必填项，轮换后旧令牌失效。

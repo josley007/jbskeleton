@@ -107,8 +107,7 @@ await request({ url: '/order/stats', method: 'get', params: { month } })
   登录信息存 cookie，`main.ts` 启动时 `load()` 恢复。
 - `useDictStore()`：登录后自动拉一次 `/dict` 和 `/account`，页面里用 `getDict(type)` /
   `getDictLabel(value)` / `getAccountLabel(id)`，不要每个页面各拉一遍。
-- `VITE_APP_MOCK=true` 时 `admin/123456` 可以不连后端直接进系统，只用于后端没起来时调样式，
-  **提交前确认是 false**。
+- `VITE_APP_MOCK=true` 仅供本机调样式。联调、E2E 和部署时关闭。切勿将管理员凭据写入页面或 `VITE_*` 变量。
 
 ## 5. 菜单按角色过滤
 

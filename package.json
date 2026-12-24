@@ -1,0 +1,8 @@
+{
+  "name": "jbskeleton",
+  "private": true,
+  "scripts": {
+    "create": "node scripts/create.cjs",
+    "test:scaffold": "node --test scripts/create.test.cjs koa-server/test/crud.test.js"
+  }
+}

@@ -3,7 +3,6 @@ const { randomUUID } = require('node:crypto');
 const { pipeline } = require('node:stream/promises');
 const path = require('path');
 const sharp = require('sharp');
-const log = require('../log');
 const cosService = require('./cosService');
 
 const fileLinkPrefix = process.env.PUBLIC_URL || '';
@@ -76,7 +75,6 @@ class upload {
   // save file to cos
   async cosUpload() {
     const key = `${this.topDirName}/${this.dateDir}/${encodeURIComponent(this.file.originalFilename)}`;
-    console.log(key);
     return new Promise((resolve, reject) => {
       cosService.upload({
         key,

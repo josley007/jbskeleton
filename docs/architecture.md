@@ -129,13 +129,13 @@ jb-admin/
 
 | | 默认值 | 配置位置 |
 |---|---|---|
-| 后端端口 | 16000 | `koa-server/.env.development` 的 `PORT` |
+| 后端端口 | 16000 | `koa-server/.env.local` 的 `PORT` |
 | 前端端口 | 5173 | vite 默认，可在 `vite.config.ts` 加 `server.port` |
 | 前端访问后端 | `http://localhost:16000` | `jb-admin/.env.development` 的 `VITE_APP_BASE_API` |
-| 数据库 | `mongodb://127.0.0.1:27017/jbskeleton` | `koa-server/.env.development` 的 `MONGO_URL` |
+| 数据库 | `mongodb://127.0.0.1:27017/jbskeleton` | `koa-server/.env.local` 的 `MONGO_URL` |
 | 前端 base 路径 | `/admin/` | `VITE_APP_BASE_URL`，对应后端挂的 `/admin` 静态目录 |
 
-后端按 `NODE_ENV` 选配置文件：`production` → `.env`，`compose` → `.env.compose`，其它 → `.env.development`。
+直接开发会初始化 `koa-server/.env.local`，独立生产进程可读 `koa-server/.env`，Compose 从仓库根 `.env` 向容器注入变量。进程中的 `ADMIN_PASSWORD` 优先，仅用于创建缺失的 `admin`。已有账号需在应用中改密。详见[首次登录](setup.md#启动与首次登录)。
 
 ## 部署
 
