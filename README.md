@@ -1,6 +1,6 @@
 # jbskeleton
 
-Josley 的全栈开发脚手架 —— **Koa2 API + Vue3 后台**，附带一套给 AI agent 的操作指引。
+Josley 的全栈开发脚手架，后端使用 **Koa 3**，管理后台使用 **Vue 3**。支持 [TypeScript 装饰器与切面](docs/typescript.md)，可[一键生成前后端 CRUD 模块](docs/scaffold.md)，并提供 [AI 开发指南](AGENTS.md)。
 
 拿它起项目，agent 读 `.claude/skills/` 就知道这套代码的所有约定，不用每次从头解释。
 
@@ -12,7 +12,7 @@ jbskeleton/
 │   ├── architecture.md    #   架构、请求生命周期、目录说明
 │   ├── setup.md           #   安装、运行、部署、排查
 │   └── known-issues.md    #   已修复记录 + 仍然存在的取舍
-├── koa-server/            # Node.js 22 + Koa2 + MongoDB + JWT
+├── koa-server/            # Node.js 22 + Koa 3 + TypeScript 5（兼容 JS）+ MongoDB + Redis + JWT
 ├── jb-admin/              # Vue 3 + Vite + Element Plus + fast-crud
 └── tasks/                 # 开发计划 / 当前状态 / 历史
 ```
