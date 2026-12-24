@@ -1,14 +1,6 @@
-const dotenv = require('dotenv');
+require('./config/initEnv').loadEnvironment();
 const path = require('path');
 const fs = require('fs');
-
-if (process.env.NODE_ENV === 'production') {
-  dotenv.config({ path: path.join(__dirname, '.env') });
-} else if (process.env.NODE_ENV === 'compose') {
-  dotenv.config({ path: path.join(__dirname, '.env.compose') });
-} else {
-  dotenv.config({ path: path.join(__dirname, '.env.development') });
-}
 
 const Koa = require('koa');
 const bodyParser = require('koa-bodyparser');
@@ -33,6 +25,10 @@ const jobs = require('./src/jobs');
 const i18n = require('./src/localization');
 
 const app = new Koa();
+// Koa 在 callback() 中注册 onerror，也会收到解析请求和发送响应时的异常。
+// 禁止默认堆栈输出，只记录事件，响应仍由 Koa 的 ctx.onerror 处理。
+app.silent = true;
+app.onerror = () => log.error('Koa request failed');
 
 const port = process.env.PORT || 16000;
 
@@ -89,7 +85,7 @@ app.use(async (ctx, next) => {
     let status = 400;
     let message = err;
     if (err instanceof Error) {
-      console.log('Error:', err);
+      log.error('Request handler failed');
       message = err.message || '服务器错误';
     }
     if (!err) {
@@ -166,12 +162,15 @@ app.use(cacheQuery);
 // controller
 app.use(controller());
 
-// init data
-initDbData();
+// 先完成初始化，失败时不监听端口，也不启动后台任务。
+async function start() {
+  await initDbData();
+  jobs();
+  app.listen(port);
+  log.info(`Server started at port ===> ${port}`);
+}
 
-// jobs
-jobs();
-
-app.listen(port);
-
-log.info(`Server started at port ===> ${port}`);
+start().catch(() => {
+  log.error('启动失败，请检查数据库及初始化配置');
+  process.exit(1);
+});

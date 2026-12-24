@@ -52,6 +52,8 @@ module.exports = {
 免鉴权路径白名单在 `config/apiAccessConfig.js`；接口权限靠 `Api` / `Right` 两张表，
 `Api` 记录在启动时自动登记。
 
-## 默认账号
+## 首次登录
 
-首次启动自动创建 **`admin` / `JbAdmin@2026`**，登录后请立刻改密码。可用环境变量 `ADMIN_PASSWORD` 覆盖。
+首次 `yarn dev` 会在 `koa-server/.env.local` 补齐缺失的随机凭据。Compose 在仓库根目录运行 `node init-compose.js`，使用根 `.env`。进程环境变量 `ADMIN_PASSWORD` 优先。仅在创建 `admin` 时使用该密码，已有账号请在后台改密或由授权管理员重置。
+
+`yarn smoke` 在本机临时库中使用测试凭据，默认随机生成。请勿传入生产环境变量。详见[本机测试](../docs/setup.md#本机测试)和[历史风险处置](../docs/setup.md#历史风险处置)。

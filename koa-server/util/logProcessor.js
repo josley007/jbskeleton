@@ -1,273 +1,161 @@
-const crypto = require('crypto');
+const crypto = require('node:crypto');
+const { types } = require('node:util');
 
-/**
- * 简化的日志数据处理工具
- * 保留完整数据，提供基础处理功能
- */
+const FILTERED = '[FILTERED]';
+const methods = new Set(['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'HEAD', 'OPTIONS']);
+// 只允许已知字段名。任意对象的键本身也可能是令牌、文件名或邮箱。
+const containers = new Set([
+  'request', 'response', 'headers', 'query', 'body', 'params', 'data', 'nested', 'items', 'list',
+]);
+const redactedFields = new Set([
+  'password', 'passwd', 'pwd', 'oldpassword', 'newpassword', 'confirmpassword', 'passphrase',
+  'token', 'accesstoken', 'refreshtoken', 'secret', 'key', 'apikey', 'xapikey', 'authorization',
+  'auth', 'jwt', 'session', 'cookie', 'setcookie', 'phone', 'email', 'mobile', 'pin', 'otp',
+  'value', 'message', 'msg', 'stack', 'error', 'url',
+]);
 
-/**
- * 计算数据的MD5哈希值
- * @param {any} data - 要计算哈希的数据
- * @returns {string} 哈希值
- */
-function calculateHash(data) {
-  if (!data || (typeof data === 'object' && Object.keys(data).length === 0)) {
-    return null;
-  }
-
-  try {
-    const jsonString = typeof data === 'string' ? data : JSON.stringify(data);
-    return crypto.createHash('md5').update(jsonString).digest('hex');
-  } catch (error) {
-    return null;
-  }
+function ownValue(obj, key) {
+  return obj == null ? undefined : Object.getOwnPropertyDescriptor(obj, key)?.value;
 }
 
-/**
- * 过滤敏感信息
- * @param {Object} obj - 要过滤的对象
- * @returns {Object} 过滤后的对象
- */
-function filterSensitiveData(obj) {
-  if (!obj || typeof obj !== 'object') {
-    return obj;
-  }
-
-  const sensitiveFields = [
-    'password',
-    'passwd',
-    'pwd',
-    'token',
-    'secret',
-    'key',
-    'authorization',
-    'auth',
-    'apikey',
-    'api_key',
-    'access_token',
-    'refresh_token',
-    'jwt',
-    'session',
-    'cookie',
-    'ssn',
-    'credit_card',
-    'card_number',
-    'cvv',
-    'pin',
-    'phone',
-    'mobile',
-    'email',
-    'id_number',
-    'passport',
-    'bank_account',
-  ];
-
-  const filtered = Array.isArray(obj) ? [] : {};
-
-  for (const [key, value] of Object.entries(obj)) {
-    const lowerKey = key.toLowerCase();
-
-    // 检查是否为敏感字段
-    if (sensitiveFields.some((field) => lowerKey.includes(field))) {
-      filtered[key] = '[FILTERED]';
-    } else if (value && typeof value === 'object') {
-      // 递归处理嵌套对象
-      filtered[key] = filterSensitiveData(value);
-    } else {
-      filtered[key] = value;
+// 兼容工具函数。不能靠字段名识别所有凭据（如 token 表的 value），
+// 因此不保留自由文本，也不调用 getter、toJSON 或自定义 inspect。
+function filterSensitiveData(input) {
+  let remaining = 1000;
+  const seen = new WeakSet();
+  function visit(value, depth) {
+    if (!value || typeof value !== 'object' || depth >= 8 || seen.has(value)) return FILTERED;
+    const array = Array.isArray(value);
+    const proto = Object.getPrototypeOf(value);
+    if (!array && proto !== null && proto !== Object.prototype) return FILTERED;
+    seen.add(value);
+    const result = array ? [] : {};
+    for (const key of Object.keys(value)) {
+      remaining -= 1;
+      if (remaining < 0) break;
+      if (array) {
+        if (/^\d{1,10}$/.test(key)) result.push(visit(ownValue(value, key), depth + 1));
+      } else if (containers.has(key)) {
+        result[key] = visit(ownValue(value, key), depth + 1);
+      } else if (key === 'count') {
+        const count = ownValue(value, key);
+        if (Number.isSafeInteger(count) && count >= 0) result.count = count;
+      } else if (key.length <= 32 && redactedFields.has(key.replace(/[_-]/g, '').toLowerCase())) {
+        result[key] = FILTERED;
+      }
     }
+    return result;
   }
-
-  return filtered;
+  try {
+    return visit(input, 0);
+  } catch {
+    return FILTERED;
+  }
 }
 
-/**
- * 确定日志级别
- * @param {number} status - HTTP状态码
- * @param {number} time - 响应时间(ms)
- * @returns {string} 日志级别
- */
-function determineLogLevel(status, time = 0) {
-  if (status >= 500) return 'error';
-  if (status >= 400) return 'warn';
-  if (time > 5000) return 'warn'; // 响应时间超过5秒
-  return 'info';
+function calculateHash(data) {
+  if (!data) return null;
+  try {
+    if (typeof data === 'object' && !Object.keys(data).length) return null;
+    const text = typeof data === 'string' ? data : JSON.stringify(data);
+    return crypto.createHash('md5').update(text).digest('hex');
+  } catch {
+    return null;
+  }
 }
 
-/**
- * 判断是否需要记录详细日志
- * @param {string} url - 请求URL
- * @param {string} method - 请求方法
- * @param {number} status - 状态码
- * @returns {boolean} 是否需要详细日志
- */
-function shouldLogDetails(url, method, status) {
-  // 静态资源不记录详细日志
-  if (url.match(/\.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$/i)) {
-    return false;
-  }
-
-  // 健康检查不记录详细日志
-  if (url.includes('/health') || url.includes('/ping')) {
-    return false;
-  }
-
-  // 错误请求记录详细日志
-  if (status >= 400) {
-    return true;
-  }
-
-  // POST、PUT、DELETE 请求记录详细日志
-  if (['POST', 'PUT', 'DELETE'].includes(method)) {
-    return true;
-  }
-
-  return false;
-}
-
-/**
- * 计算数据大小
- * @param {any} data - 要计算大小的数据
- * @returns {number} 数据大小（字节）
- */
 function calculateDataSize(data) {
   if (!data) return 0;
   try {
-    const jsonString = typeof data === 'string' ? data : JSON.stringify(data);
-    return Buffer.byteLength(jsonString, 'utf8');
-  } catch (error) {
+    return Buffer.byteLength(typeof data === 'string' ? data : JSON.stringify(data));
+  } catch {
     return 0;
   }
 }
 
-/**
- * 生成数据摘要
- * @param {any} data - 原始数据
- * @param {number} maxLength - 最大长度
- * @returns {string} 数据摘要
- */
 function generateSummary(data, maxLength = 500) {
-  if (!data) return null;
-
-  try {
-    let summary;
-    if (typeof data === 'string') {
-      summary = data;
-    } else if (typeof data === 'object') {
-      if (Array.isArray(data)) {
-        summary = `Array[${data.length}]`;
-        if (data.length > 0) {
-          const preview = data
-            .slice(0, 3)
-            .map((item) => (typeof item === 'object'
-              ? JSON.stringify(item).substring(0, 50)
-              : String(item)))
-            .join(', ');
-          summary += `: ${preview}${data.length > 3 ? '...' : ''}`;
-        }
-      } else {
-        const keys = Object.keys(data);
-        summary = `Object{${keys.slice(0, 5).join(', ')}${
-          keys.length > 5 ? '...' : ''
-        }}`;
-        if (keys.length > 0) {
-          try {
-            const preview = JSON.stringify(data).substring(0, 200);
-            summary += `: ${preview}...`;
-          } catch {
-            summary += ': [Complex Object]';
-          }
-        }
-      }
-    } else {
-      summary = String(data);
-    }
-
-    return summary.length > maxLength
-      ? `${summary.substring(0, maxLength)}...`
-      : summary;
-  } catch (error) {
-    return 'Summary generation failed';
-  }
+  if (data == null) return null;
+  const kind = Array.isArray(data) ? 'array' : typeof data;
+  return ('[' + kind + ' omitted]').slice(0, maxLength);
 }
 
-/**
- * 限制数据大小，如果超过限制则返回摘要
- * @param {any} data - 原始数据
- * @param {number} maxSize - 最大大小（字节），默认1MB
- * @returns {any} 处理后的数据
- */
 function limitDataSize(data, maxSize = 1024 * 1024) {
-  if (!data) return data;
-
-  const dataSize = calculateDataSize(data);
-
-  // 如果数据小于限制，直接返回
-  if (dataSize <= maxSize) {
-    return data;
-  }
-
-  // 如果数据过大，返回摘要信息
-  return {
-    _oversized: true,
-    _originalSize: dataSize,
-    _summary: generateSummary(data),
-    _message: `Data too large (${(dataSize / 1024 / 1024).toFixed(
-      2,
-    )}MB), showing summary only`,
-  };
+  const safe = filterSensitiveData(data);
+  const size = calculateDataSize(safe);
+  return size <= maxSize ? safe : { _oversized: true, _summary: generateSummary(safe) };
 }
 
-/**
- * 处理日志数据
- * @param {Object} request - 请求对象
- * @param {Object} response - 响应对象
- * @param {number} responseTime - 响应时间
- * @returns {Object} 处理后的日志数据
- */
+function determineLogLevel(status, time = 0) {
+  if (status >= 500) return 'error';
+  if (status >= 400 || time > 5000) return 'warn';
+  return 'info';
+}
+
+function shouldLogDetails() {
+  return false;
+}
+
+function validId(value) {
+  return typeof value === 'string' && /^[a-f\d]{24}$/i.test(value);
+}
+
+function validStatus(value) {
+  return Number.isInteger(value) && value >= 100 && value <= 599;
+}
+
+function readStatus(obj, key) {
+  if (!obj || typeof obj !== 'object' || types.isProxy(obj)) return undefined;
+  const status = ownValue(obj, key);
+  return validStatus(status) ? status : undefined;
+}
+
+// 仅接收路由器注册的模板，不从 URL 推测路径。未匹配的路径也可能含令牌。
 function processLogData(request, response, responseTime) {
-  const logData = {
-    method: request.method,
-    url: request.url,
-    status: response.status,
-    time: responseTime,
-    level: determineLogLevel(response.status, responseTime),
+  const { route, method, userId } = request;
+  const { status, cache, contentLength } = response;
+  const data = {
+    method: methods.has(method) ? method : undefined,
+    url: typeof route === 'string' && /^\/[a-zA-Z0-9_:/-]{0,180}$/.test(route)
+      ? route : '/[unmatched]',
+    status: validStatus(status) ? status : 500,
+    time: Number.isSafeInteger(responseTime) && responseTime >= 0 ? responseTime : 0,
     requestAt: new Date(),
   };
-
-  // 用户信息
-  if (request.userInfo) {
-    logData.user_id = request.userInfo._id;
-    logData.user = request.userInfo.username;
-    logData.role = request.userInfo.role;
+  const code = readStatus(response, 'code');
+  if (code) data.response = { code };
+  data.level = determineLogLevel(Math.max(data.status, code || 0), data.time);
+  if (validId(userId)) data.user_id = userId;
+  if (cache === 'CACHED' || cache === 'NON-CACHED') data.cache = cache;
+  if (typeof contentLength === 'string' && /^\d{1,15}$/.test(contentLength)) {
+    data.length = contentLength + 'B';
   }
+  return data;
+}
 
-  // 保留请求体（限制大小）
-  if (request.body) {
-    logData.body = limitDataSize(request.body, 1024 * 1024); // 1MB 限制
+// /log 的手工写入没有可信的路由模板。按字段重建，禁止透传更新操作符和点路径。
+function sanitizeLogWrite(row, update, fallbackId) {
+  const result = {};
+  if (update) {
+    const id = ownValue(row, '_id') || ownValue(row, 'id') || fallbackId;
+    if (validId(id)) result._id = id;
   }
+  const method = ownValue(row, 'method');
+  const status = ownValue(row, 'status');
+  const time = ownValue(row, 'time');
+  const level = ownValue(row, 'level');
+  if (methods.has(method)) result.method = method;
+  if (validStatus(status)) result.status = status;
+  if (Number.isSafeInteger(time) && time >= 0) result.time = time;
+  if (['info', 'warn', 'error'].includes(level)) result.level = level;
+  if (!update || ownValue(row, 'url') !== undefined) result.url = '/[manual]';
+  return result;
+}
 
-  // 保留响应数据（限制大小）
-  if (response.body) {
-    logData.response = limitDataSize(response.body, 1024 * 1024); // 1MB 限制
-  }
-
-  // 保留查询参数
-  if (request.query && Object.keys(request.query).length > 0) {
-    logData.query = filterSensitiveData(request.query);
-  }
-
-  // 保留请求头（过滤敏感信息）
-  if (request.headers) {
-    logData.headers = filterSensitiveData(request.headers);
-  }
-
-  // 其他元数据
-  if (request.userAgent) logData.userAgent = request.userAgent;
-  if (response.length) logData.length = response.length;
-  if (response.cache) logData.cache = response.cache;
-
-  return logData;
+function formatAccessLog(data) {
+  const code = data.response?.code;
+  return [data.method || 'OTHER', data.url, data.status, code && 'code=' + code,
+    data.time + 'ms', data.length, data.cache]
+    .filter(Boolean).join(' ');
 }
 
 module.exports = {
@@ -279,4 +167,7 @@ module.exports = {
   calculateDataSize,
   limitDataSize,
   generateSummary,
+  sanitizeLogWrite,
+  formatAccessLog,
+  readStatus,
 };

@@ -54,4 +54,10 @@ src/views/business/order/
 | `VITE_APP_BASE_API` | 后端地址，要和 `koa-server` 的 `PORT` 对上；同域部署留空 |
 | `VITE_APP_TITLE` | 浏览器标题 |
 | `VITE_APP_BASE_URL` | 部署基础路径，默认 `/admin/` |
-| `VITE_APP_MOCK` | `true` 时用 `admin/123456` 免后端登录，**提交前确认是 false** |
+| `VITE_APP_MOCK` | 仅供本机样式调试，联调、测试和部署时设为 `false` |
+
+## 登录与测试
+
+首次登录用 `admin`，密码取自后端首次创建账号时的 `ADMIN_PASSWORD`。环境变量优先，直接开发使用 `koa-server/.env.local`，Compose 使用仓库根 `.env`。请勿将密码放入前端配置。已有账号以数据库中的当前密码为准。
+
+`yarn e2e` 仅测试本机实例，会写入数据。请使用隔离测试库，按[本机测试说明](../docs/setup.md#本机测试)选择目标和凭据。

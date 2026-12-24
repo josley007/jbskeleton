@@ -1,130 +1,48 @@
 const log = require('../../util/log');
 const LogModel = require('../package/log/model');
-const { processLogData } = require('../../util/logProcessor');
+const { readStatus } = require('../../util/logProcessor');
 
-// convert size
-function convertSize(size) {
-  if (size < 1024) {
-    return `${size}B`;
+function skipPersistence(path) {
+  return !path || path === '/' || /^\/(?:health|ping)\/?$/i.test(path)
+    || /^\/(?:apilog|log|public)(?:\/|$)/i.test(path)
+    || /\.(js|css|html?|jpe?g|png|gif|svg|ico|pdf|woff2?|ttf|eot)$/i.test(path);
+}
+
+function record(ctx, elapsed, failureStatus) {
+  // Koa 的 response.length 可能会 JSON.stringify 整个响应，甚至触发自定义 toJSON。
+  const data = log.access({
+    method: ctx.request.method,
+    route: ctx._matchedRoute,
+    userId: ctx.user?._id,
+  }, {
+    status: failureStatus || ctx.response.status,
+    // 业务错误通常仍使用 HTTP 200，只取响应信封的数值状态码。
+    code: failureStatus ? undefined : readStatus(ctx.body, 'code'),
+    cache: ctx.state.cache ? 'CACHED' : 'NON-CACHED',
+    contentLength: ctx.response.get?.('Content-Length'),
+  }, elapsed);
+
+  if (!skipPersistence(ctx.path)) {
+    new LogModel(data).save().catch(() => log.error('Failed to save api log'));
   }
-  if (size < 1024 * 1024) {
-    return `${(size / 1024).toFixed(2)}KB`;
-  }
-  if (size < 1024 * 1024 * 1024) {
-    return `${(size / 1024 / 1024).toFixed(2)}MB`;
-  }
-  return `${(size / 1024 / 1024 / 1024).toFixed(2)}GB`;
 }
 
 module.exports = async (ctx, next) => {
-  ctx.util = {
-    log,
-  };
-
-  // 记录开始时间
-  ctx.startTime = new Date();
-
-  let text = `${ctx.state.ip} - [${ctx.request.method}] ${decodeURIComponent(
-    ctx.request.url,
-  )} `;
-  const agentRequest = ctx.path.toLowerCase().startsWith('/agent/');
-  if (!agentRequest && ctx.request.body && JSON.stringify(ctx.request.body) !== '{}') {
-    const length = Buffer.byteLength(JSON.stringify(ctx.request.body));
-    if (length < 200) {
-      text += `- [${JSON.stringify(ctx.request.body)}]`;
-    } else {
-      text += `- [${JSON.stringify(ctx.request.body).slice(0, 100)}...]`;
-    }
-  }
-
-  await next();
-
-  const nowTime = new Date();
-  const time = nowTime - ctx.startTime;
-  let user = 'nobody';
-  let role = 'none-role';
-  if (ctx.user && ctx.user.username) user = ctx.user.username;
-  if (ctx.user && ctx.user.role) role = ctx.user.role;
-  if (ctx.header.username) user = ctx.header.username;
-  if (role.title) role = role.title;
-  const locale = ctx.headers.locale || 'None';
-  const timezone = ctx.headers.timezone || 'None';
-  // get response size
-  const { length } = ctx.response;
-  const appVersion = ctx.headers['app-version'] || 'None';
-  const responseStatus = ctx.response.status;
-  const responseMsg = ctx.response.msg || ctx.response.message || 'OK';
-  const bodyMsg = ctx.body?.msg || ctx.body?.message || 'OK';
-
-  if (ctx.response.status === 200) {
-    log.info(
-      `[${user}] [${role}] [${locale} - ${timezone}] [build:${appVersion}] - ${text} [${
-        ctx.body?.code || ctx.response.status
-      }] ${bodyMsg} ${time}ms ${convertSize(length)} [${
-        ctx.state.cache ? 'CACHED' : 'NON-CACHED'
-      }] `,
-    );
-  } else {
-    log.info(
-      `[${user}] [${role}] [${locale} - ${timezone}] [build:${appVersion}] - ${text} [${ctx.response.status}] ${responseMsg} ${time}ms`,
-    );
-  }
-
+  ctx.util = { ...ctx.util, log };
+  const start = Date.now();
+  ctx.startTime = new Date(start);
+  let failureStatus;
   try {
-    // 过滤掉不需要记录的请求
-    const { url } = ctx.request;
-    const shouldSkipLog = (
-      // 跳过静态文件
-      /\.(js|css|html|htm|jpg|jpeg|png|gif|svg|ico|pdf|woff|woff2|ttf|eot)$/i.test(url)
-      // 跳过特定路径
-      || url.startsWith('/apilog')
-      || url.startsWith('/public/')
-      // 跳过根路径
-      || url === '/'
-      // 跳过健康检查等
-      || url === '/health'
-      || url === '/ping'
-    );
-
-    if (shouldSkipLog) {
-      return;
-    }
-
-    // 构造请求和响应对象供logProcessor处理
-    const requestData = {
-      method: ctx.request.method,
-      url: ctx.request.url,
-      query: ctx.request.query,
-      body: agentRequest ? undefined : ctx.request.body,
-      headers: ctx.request.headers,
-      ip: ctx.state.ip,
-      userAgent: ctx.request.get('User-Agent'),
-      userInfo: ctx.userInfo || { username: user, role, _id: ctx.userId },
-    };
-
-    const responseData = {
-      status: ctx.response.status,
-      body: agentRequest ? { code: ctx.body?.code } : ctx.body,
-      length: convertSize(length),
-      cache: ctx.state.cache ? 'CACHED' : 'NON-CACHED',
-    };
-
-    // 使用简化的日志处理器
-    const logData = processLogData(requestData, responseData, time);
-
-    // 添加其他必要字段
-    logData.msg = responseMsg;
-    logData.locale = locale;
-    logData.timezone = timezone;
-    logData.appVersion = appVersion;
-    logData.ip = ctx.state.ip;
-
-    // 异步保存日志，避免阻塞请求
-    const _log = new LogModel(logData);
-    _log.save().catch((err) => {
-      log.error('Failed to save api log:', err);
-    });
+    await next();
   } catch (error) {
-    log.error('Error processing log data:', error);
+    failureStatus = readStatus(error, 'status') || 500;
+    throw error;
+  } finally {
+    try {
+      record(ctx, Date.now() - start, failureStatus);
+    } catch {
+      // 日志失败不能覆盖原异常或改变真实响应。
+      log.error('Failed to process api log');
+    }
   }
 };

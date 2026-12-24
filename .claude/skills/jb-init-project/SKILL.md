@@ -9,23 +9,22 @@ description: 用 jbskeleton 起一个新项目时使用——复制脚手架、�
 
 ```bash
 # Windows PowerShell
-robocopy D:\code\josley\jbskeleton D:\code\<新项目名> /E /XD node_modules dist .git logs cert tasks
+robocopy D:\code\josley\jbskeleton D:\code\<新项目名> /E /XD node_modules dist .git logs cert tasks screenshots /XF .env .env.local .env.*.local .env*.tmp .env.compose .env.production *.bak D:\code\josley\jbskeleton\koa-server\.env.development
 ```
 
 `node_modules`、`dist`、`logs`、`.git` 都不要带过去。`docs/`、`.claude/`、`CLAUDE.md` 要带上——
-它们是给后续 agent 的指引。
+它们是给后续 agent 的指引。排除所有私有配置及备份。前端如需公开的构建配置，按项目单独准备。
 
 ## 2. 改配置（这一步做不对后面全是坑）
 
-### `koa-server/.env.development`
+### `koa-server/.env.local`
 
 ```bash
 MONGO_URL=mongodb://127.0.0.1:27017/<新项目名>   # 必须独立库名，不要和别的项目共用
 PORT=16000
-JWT_SECRET=<随机长串>                            # 必填，没配服务启动会直接报错退出
 ```
 
-生产环境把 `.env.example` 复制成 `.env` 再填。
+直接开发运行根目录的 `init.ps1` 或 `init.sh`，也可直接启动 `yarn dev`，缺失的 `JWT_SECRET` 和 `ADMIN_PASSWORD` 会随机生成。Compose 在根目录运行 `node init-compose.js`，使用根 `.env`。独立生产进程请提前注入凭据或配置 `koa-server/.env`。环境变量优先，每个环境单独保存凭据。
 
 ### `jb-admin/.env.development`
 
@@ -81,8 +80,7 @@ Node 22+，用 yarn。装得慢就 `yarn config set registry https://registry.np
 1. **角色集合**：`Role` 表是唯一来源，`Account.role` 存的是 `Role.name`，模型上没有 enum，代码里也没有角色白名单。
    加角色在后台「角色管理」新建即可。能不能进后台看 `canLoginAdmin`。
    接口权限在 `Role.permission`（`read`/`create`/`update`/`delete`）。
-2. **默认管理员密码**：首次启动自动建 `admin` / `JbAdmin@2026`（`util/initDbData.js`，可用 `ADMIN_PASSWORD` 覆盖）。
-   登录后立刻改密码；对外项目直接改这个初始值。
+2. **管理员初始化**：仅在 `admin` 不存在时用 `ADMIN_PASSWORD` 创建账号。修改文件或重启不会重设已有密码。新项目不要复用旧项目的凭据。
 
 ## 6. 起服务验证
 
@@ -91,14 +89,14 @@ cd koa-server && yarn dev      # 看到 "Server started at port ===> 16000" 和 
 cd jb-admin  && yarn dev       # 打开 http://localhost:5173/admin/
 ```
 
-用 `admin` / `JbAdmin@2026` 登录，进「系统管理 → 用户管理」能出列表就算通了。
+用户在本机查看对应环境首次创建时的密码，用 `admin` 登录，确认「系统管理 → 用户管理」能加载后修改密码。不要在输出或记录中展示凭据。旧部署参照[历史风险处置](../../../docs/setup.md#历史风险处置)。
 
 > 这两条命令是**给用户跑的**。agent 自己不要长跑 dev server；需要验证时让用户跑，
 > 或者放后台并及时结束。
 
 ## 7. 收尾
 
-- `git init` 并首次提交（`.gitignore` 已经排除了 `node_modules`、`dist`、`logs`、`.env`）
+- 首次提交前检查私有配置、备份、日志和测试产物均未纳入版本控制。
 - 把 `CLAUDE.md` 顶部的项目名和一句话描述改成本项目的
 - 在 `tasks/plan.md` 里写下第一版开发计划
 - `docs/known-issues.md` 里已修的条目划掉，新发现的补上

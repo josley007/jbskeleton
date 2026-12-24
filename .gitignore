@@ -3,11 +3,15 @@ dist/
 logs/
 *.log
 
-# 环境变量：只提交 .env.example 和开发默认值
+# 环境变量：只提交后端环境模板
 # 注意用 /.env 而不是 .env —— 后者不带斜杠会匹配任意层级，
 # 把 jb-admin/.env（前端生产配置，Docker 构建要用）也一起忽略掉
 /.env
+/.env.tmp
 koa-server/.env
+koa-server/.env.development
+koa-server/.env.local
+koa-server/.env.local.tmp
 koa-server/.env.compose
 jb-admin/.env.local
 jb-admin/.env.*.local

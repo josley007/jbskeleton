@@ -16,13 +16,13 @@ logger → 错误兜底 → ctx.state → i18n → 静态 → response(ctx.succe
 从 `Authorization: Bearer <token>` 里**验签**并解出 payload（`jwt.verify`），挂到
 `ctx.decoded` 和 `ctx.user`。payload 里有 `{ username, name, _id, role, exp }`。
 签名不对或已过期时 `ctx.user` 是空对象，交给下一层拒掉。
-另外把 `.env` 的 `ADMINS`（逗号分隔的用户名）命中者标成 `ctx.user.isAdmin = true`。
+另外把后端配置的 `ADMINS`（逗号分隔的用户名）命中者标成 `ctx.user.isAdmin = true`。
 
 ### token-validate
 **没带 `Authorization` 头就直接放行**（交给下一层判断），带了则校验：
 `exp` 未过期 → 账号还存在 → `status !== 'inactive'`，任一不满足回 401。
 
-`.env` 里设 `SINGLE_SESSION=true` 会再加一层单点登录校验：配了 Redis 就比对
+后端设置 `SINGLE_SESSION=true` 会再加一层单点登录校验：配了 Redis 就比对
 `__user_token__<id>`，没配则查 `Token` 表，只有最近一次登录签发的 token 有效。默认关闭。
 
 ### permissions-filter
@@ -98,7 +98,7 @@ async function getAll(ctx) {
 - `Account`：`username`（唯一）/ `phone` / `password`(bcryptjs 哈希, `select: false`) / `name` /
   `role`(String，对应 `Role.name`，默认 `user`) / `department` /
   `status`(`pending|active|inactive`) / 自增 `id` / 业务码 `uuid`。
-- 首次启动自动建 **`admin` / `JbAdmin@2026`**（可用 `ADMIN_PASSWORD` 覆盖），角色 `admin`。上线前必须改密码。
+- 缺少 `admin` 时用 `ADMIN_PASSWORD` 创建，角色为 `admin`。进程环境变量优先，直接开发使用 `koa-server/.env.local`，Compose 使用根 `.env`。已存在的账号必须在系统中改密。旧版升级请按[历史风险处置](../../../docs/setup.md#历史风险处置)轮换凭据。
 - 相关接口都在 `src/package/home/controller`：
   `POST /login`、`POST /register`（**要求调用者是 admin**）、`POST /resetPwd`（返回随机新密码）、
   `POST /changePWD`、`POST /parseToken`。

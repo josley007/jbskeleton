@@ -23,19 +23,27 @@ jbskeleton/
 .\init.ps1        # Windows
 ```
 ```bash
-./init.sh         # macOS / Linux / WSL
+bash init.sh      # macOS / Linux / WSL
 ```
 
-然后两个终端分别：
+初始化脚本会配置前后端并安装依赖。启动 MongoDB 后，在两个终端分别运行以下命令。若选择了自定义端口，请使用脚本生成的启动文件。
 
 ```bash
 cd koa-server && yarn dev     # http://localhost:16000
 cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 ```
 
-默认账号 **`admin` / `JbAdmin@2026`**（首次启动自动创建，登录后请立刻改密码。可用 `ADMIN_PASSWORD` 覆盖）。
+打开后台，用 `admin` 登录。**没有通用初始密码**。首次创建账号时优先使用后端进程的 `ADMIN_PASSWORD`，未设置时从本机 `koa-server/.env.local` 读取。初始化或首次开发启动会随机生成缺失的密码和 `JWT_SECRET`。请在本机编辑器中查看，首次登录后从顶栏修改密码。
 
-细节见 [docs/setup.md](docs/setup.md)。
+使用 Docker Compose 时，在仓库根目录执行以下命令。初始化工具需要 Node.js，生成的凭据位于根目录 `.env`。环境变量仍然优先。
+
+```bash
+node init-compose.js
+docker compose up -d --build
+# http://localhost:8080/admin/
+```
+
+**已有数据库不会随配置修改或重启而重设密码。** 如果曾使用旧版或共享过日志，按[历史风险处置指南](docs/setup.md#历史风险处置)轮换凭据。安装、测试与排错见[运行手册](docs/setup.md)。
 
 ## 这套脚手架给了你什么
 
@@ -45,7 +53,7 @@ cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 - `yarn add-model --name=order` 一条命令生成模块骨架，自带完整 CRUD
 - 分页、模糊搜索、排序、关联展开全部内置（`baseController` + `searchQueryFormat`）
 - 账号 / 角色 / 接口权限 / 数据字典 / 站内通知 / 请求日志 / 文件上传（本地 · COS · Azure）开箱即用
-- `yarn smoke` 接口巡检：临时端口 + 临时库把 59 个接口跑一遍（81 项断言），跑完自动清理
+- `yarn smoke` 接口巡检：使用本机 MongoDB 随机临时库和独立端口，结束后清理
 - 可选：Redis 缓存、定时任务、i18n、OpenAI 封装、微信小程序与支付
 
 **前端**（`jb-admin`）
@@ -55,7 +63,7 @@ cd jb-admin   && yarn dev     # http://localhost:5173/admin/
 - `node code_generator.js name=order` 生成列表与抽屉表单；加 `mode=page` 生成长正文、多附件的整页录入与编辑。[页面模板、样板入口和验收](docs/page-templates.md)
 - axios 封装好了 token 注入、401 跳登录、统一错误提示
 - 系统管理页面（用户、角色、权限、字典、日志）已经做好，菜单按角色过滤
-- `yarn e2e` 前端端到端：真实浏览器点一遍后台（18 项断言），自动抓 console 报错和失败请求
+- `yarn e2e` 前端端到端：只对本机测试环境运行，检查浏览器报错和失败请求，输出仅含检查结果。[测试配置](docs/setup.md#本机测试)
 - `docker compose up -d --build` 在一台 Linux 服务器启动后台、API、MongoDB 和向量服务。在 `.env` 启用 `sandbox` profile 并设置令牌后，同一条命令会同时部署会话代码执行服务。[单机沙盒部署](docs/session-sandbox.md)
 
 ## 给 agent 的指引
@@ -74,8 +82,8 @@ Claude Code 会按任务自动加载对应 skill。别的工具（Cursor、Codex
 
 ## 上线前必做
 
-1. 在 `.env` 里配一个随机的 `JWT_SECRET`（**必填，没配服务起不来**）
-2. 改默认管理员密码
+1. 为每个环境单独生成并妥善保存 `JWT_SECRET` 和 `ADMIN_PASSWORD`，确认私有配置未被打包或提交
+2. 确认数据库中的管理员已改密，撤销可能泄露的会话
 3. 每个项目用**独立的数据库名**
 4. 按 `jb-init-project` 清掉示例代码
 5. 过一遍 [known-issues.md](docs/known-issues.md) 的「仍然存在」部分

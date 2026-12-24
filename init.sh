@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # jbskeleton 初始化脚本 (macOS / Linux / WSL)
-# 用法: chmod +x init.sh && ./init.sh
+# 用法: bash init.sh 或 bash init.sh --compose
 
 set -e
 
@@ -31,6 +31,10 @@ if [ "$NODE_MAJOR" -lt 22 ]; then
 fi
 ok "Node.js $NODE_VERSION"
 
+if [ "${1:-}" = "--compose" ]; then
+  exec node "$ROOT/init-compose.js"
+fi
+
 if ! command -v yarn >/dev/null 2>&1; then
   warn "未找到 yarn，正在安装..."
   npm install -g yarn || { err "yarn 安装失败，请手动执行 npm install -g yarn"; exit 1; }
@@ -58,15 +62,12 @@ read -r -p "MongoDB 地址 [127.0.0.1:27017]: " MONGO_HOST
 MONGO_HOST="${MONGO_HOST:-127.0.0.1:27017}"
 
 MONGO_URL="mongodb://$MONGO_HOST/$PROJECT_NAME"
-JWT_SECRET="$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 40)"
 
 echo ""
 echo "  项目名称  : $PROJECT_NAME"
 echo "  后台标题  : $APP_TITLE"
 echo "  API 端口  : $API_PORT"
 echo "  前端端口  : $WEB_PORT"
-echo "  数据库    : $MONGO_URL"
-echo "  JWT 密钥  : 已随机生成"
 echo ""
 read -r -p "确认以上配置? (Y/n): " CONFIRM
 if [ "$CONFIRM" = "n" ] || [ "$CONFIRM" = "N" ]; then
@@ -77,14 +78,8 @@ fi
 # ---------- 3. 写配置文件 ----------
 step "写入环境配置"
 
-SERVER_ENV="$ROOT/koa-server/.env.development"
-sed -i.bak \
-  -e "s|^MONGO_URL=.*$|MONGO_URL=$MONGO_URL|" \
-  -e "s|^PORT=.*$|PORT=$API_PORT|" \
-  -e "s|^JWT_SECRET=.*$|JWT_SECRET=$JWT_SECRET|" \
-  "$SERVER_ENV"
-rm -f "$SERVER_ENV.bak"
-ok "koa-server/.env.development"
+INIT_MONGO_URL="$MONGO_URL" INIT_PORT="$API_PORT" node "$ROOT/koa-server/config/initEnv.js"
+ok "koa-server/.env.local"
 
 ADMIN_ENV="$ROOT/jb-admin/.env.development"
 sed -i.bak \
@@ -129,10 +124,10 @@ echo "启动（建议开两个终端）:"
 echo "  ./start-backend.sh    ->  http://localhost:$API_PORT"
 echo "  ./start-frontend.sh   ->  http://localhost:$WEB_PORT/admin/"
 echo ""
-echo "默认账号: admin / JbAdmin@2026   （首次启动后端时自动创建，登录后请立刻改密码）"
+echo "首次创建 admin 的密码请从 koa-server/.env.local 的 ADMIN_PASSWORD 或显式环境变量读取。"
 echo ""
 echo "下一步:"
 echo "  - 确认 MongoDB 已启动"
-echo "  - 登录后立刻改默认密码；生产环境换掉 JWT_SECRET"
+echo "  - 首次登录后请修改密码，生产环境请单独配置凭据"
 echo "  - 参考 .claude/skills/jb-init-project 清理示例代码"
 echo ""

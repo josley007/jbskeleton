@@ -69,11 +69,7 @@ cd koa-server && yarn smoke
 它会在临时端口 + 临时库上把服务完整跑一遍（登录、鉴权、分页、增删改），跑完自动退出并删库，
 不会干扰用户已经开着的 dev 服务。需要验证你新加的接口，就往 `util/smokeTest.js` 里加一条 check。
 
-用户已经开着服务时，也可以直接打一次性请求：
-
-```bash
-curl -s "http://localhost:16000/order?pageSize=1" -H "Authorization: Bearer <token>"
-```
+仅连接本机隔离测试实例。断言只输出固定检查项和通过状态，不打印授权头、令牌、密码、请求体或原始响应。
 
 ## 第 3 步：前端页面
 

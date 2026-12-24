@@ -2,10 +2,8 @@ const jwt = require('jsonwebtoken');
 
 const secret = process.env.JWT_SECRET;
 
-if (!secret) {
-  // 之前这里有一个硬编码的默认密钥，等于公开的签名密钥，任何人都能伪造 token。
-  // 宁可起不来，也不要带着可预测的密钥跑起来。
-  throw new Error('JWT_SECRET 未配置：请在 .env / .env.development 中设置一个随机长串');
+if (!secret?.trim()) {
+  throw new Error('JWT_SECRET 未配置，请检查服务端环境变量');
 }
 
 function genToken(payload, tokenExpiresTime = 30 * 24 * 60 * 60) {

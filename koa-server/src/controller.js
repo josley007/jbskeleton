@@ -1,5 +1,6 @@
 /* eslint-disable */
 const fs = require("fs");
+const path = require('node:path');
 // koa-router 已废弃（npm 上标记 deprecated），官方维护的是 @koa/router
 const Router = require("@koa/router");
 
@@ -101,24 +102,41 @@ function addMapping(router, mapping, prefix = "", model = null, f = "", config =
   }
 }
 
+function loadDefault(name, kind) {
+  const file = path.resolve(__dirname, '../dist/src/package', name, `${kind}.js`);
+  if (!fs.existsSync(file)) throw new Error(`Missing build for ${name}/${kind}.ts. Run npm run build.`);
+  const value = require(file).default;
+  if (!value) throw new Error(`Missing default export in ${name}/${kind}.ts`);
+  return value;
+}
+
 function addController(router) {
   const basePath = `${__dirname}/package`;
   const files = fs.readdirSync(basePath);
+  let requiresPermission;
   for (const f of files) {
     const filePath = `${basePath}/${f}`;
-    if (
-      fs.statSync(filePath).isDirectory() &&
-      fs.existsSync(`${filePath}/controller/index.js`) &&
-      !f.endsWith("-disable")
-    ) {
+    if (f.endsWith('-disable') || !fs.statSync(filePath).isDirectory()) continue;
+    const typed = fs.existsSync(`${filePath}/controller.ts`);
+    if (typed || fs.existsSync(`${filePath}/controller/index.js`)) {
       let filename = `/${f}`;
       if (filename === "/home") filename = "";
       log.debug(`process controller: /${f}...`);
       let model = null;
-      if (fs.existsSync(`${filePath}/model/index.js`)) {
+      if (fs.existsSync(`${filePath}/model.ts`)) {
+        model = loadDefault(f, 'model');
+      } else if (fs.existsSync(`${filePath}/model/index.js`)) {
         model = require(`${filePath}/model/index.js`);
       }
-      let contents = require(`${filePath}/controller/index.js`);
+      let contents;
+      if (typed) {
+        const Controller = loadDefault(f, 'controller');
+        const { controllerMapping } = require('../dist/src/core/routing');
+        requiresPermission = require('../dist/src/core/permission').requiresPermission;
+        contents = controllerMapping(Controller.length ? new Controller(model) : new Controller());
+      } else {
+        contents = require(`${filePath}/controller/index.js`);
+      }
       const mapping = {}
       const config = {}
       for (let i in contents) {
@@ -128,14 +146,20 @@ function addController(router) {
       addMapping(router, mapping, filename, model, f, config);
     }
   }
+  if (requiresPermission && router.stack.some((layer) => layer.stack.some(requiresPermission))) {
+    // 与 Koa 使用相同的路由顺序，显式授权先于响应缓存。
+    require('./middleware/permissions-filter').setProtectedRoutes(router.stack, requiresPermission);
+  }
 }
+let middleware;
 module.exports = () => {
-  // 扫描 /src/package下带有controller的文件夹，自动注册controller/index.js 里导出的路由。
+  if (middleware) return middleware;
   addController(router);
   // 登记完成后，把库里已经没有对应路由的 Api 记录标记为 deprecated。
   // 不阻塞路由返回，失败也只是记日志，不影响服务启动。
   Promise.all(apiRecordTasks)
     .then((keys) => pruneOrphanApis(keys.filter(Boolean)))
     .catch((e) => log.error(`Api 表清理失败: ${e.message}`));
-  return router.routes();
+  middleware = router.routes();
+  return middleware;
 };

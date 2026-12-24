@@ -6,10 +6,15 @@
   "author": "Josley",
   "license": "MIT",
   "scripts": {
-    "dev": "cross-env NODE_ENV=development nodemon ./app.js -i wechat-info.json",
+    "build": "node scripts/build.cjs",
+    "typecheck": "node scripts/build.cjs --noEmit",
+    "dev": "cross-env NODE_ENV=development nodemon -e js,cjs,mjs,json,ts -i dist/ -i wechat-info.json --exec \"node scripts/build.cjs && node\" ./app.js",
+    "prestart": "npm run build",
     "start": "cross-env NODE_ENV=production pm2 start ./app.js --name koa2-starter -i 1",
     "add-model": "node ./util/addModel.js",
+    "presmoke": "npm run build",
     "smoke": "cross-env NODE_ENV=development node ./util/smokeTest.js",
+    "precompose": "npm run build",
     "compose": "cross-env NODE_ENV=compose node ./app.js"
   },
   "dependencies": {
@@ -44,15 +49,22 @@
     "request": "^2.88.2",
     "sharp": "^0.35.4",
     "wechat-jssdk": "^5.0.2",
-    "xlsx": "^0.18.5"
+    "xlsx": "^0.18.5",
+    "zod": "^4.6.5"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",
     "@eslint/js": "^10.0.1",
+    "@types/koa": "3.0.3",
+    "@types/node": "22.13.9",
     "eslint": "^10.11.0",
     "eslint-config-airbnb-base": "^15.0.0",
     "eslint-plugin-import": "^2.32.0",
-    "globals": "^17.12.0"
+    "globals": "^17.12.0",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "eslint": "$eslint"
   },
   "engines": {
     "node": ">=22.14.0"

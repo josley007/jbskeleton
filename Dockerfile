@@ -19,22 +19,26 @@ COPY jb-admin/package.json jb-admin/yarn.lock ./
 RUN yarn config set registry "$NPM_REGISTRY" && yarn install --frozen-lockfile --network-timeout 600000
 
 COPY jb-admin/ ./
+# /build 下的 @contracts/* 指向 ../koa-server/src/contracts/*，只复制共享类型。
+COPY koa-server/src/contracts/*.ts /koa-server/src/contracts/
 # 走 .env（production）：VITE_APP_BASE_API 为空 => 同源相对路径
 #                        VITE_APP_BASE_URL=/admin/ => 与下面的静态挂载对应
 RUN yarn build
 
-# ---------- 2. 安装后端依赖 ----------
-# 这一段刻意用 Debian slim 而不是 alpine：
-# bcrypt / sharp 在 glibc 上有官方预编译产物，装上就能用；
-# alpine 是 musl，两个包都得现场编译，要先 apk add python3 make g++ —— 既慢又多一个
-# 「apk 源必须可达」的前提。运行阶段必须和这里同一套 libc，所以下面也用 slim。
-FROM node:22-slim AS server-deps
+# ---------- 2. 构建后端 ----------
+# 构建和运行阶段使用相同的 libc，保证 sharp 等原生依赖可用。
+FROM node:22-slim AS server-builder
 ARG NPM_REGISTRY=https://registry.npmmirror.com
 WORKDIR /deps
 
-COPY koa-server/package.json koa-server/yarn.lock ./
+COPY koa-server/package.json koa-server/package-lock.json ./
 COPY koa-server/vendor/ ./vendor/
-RUN yarn config set registry "$NPM_REGISTRY" && yarn install --frozen-lockfile --production --network-timeout 600000
+RUN npm ci --include=dev --registry="$NPM_REGISTRY" --no-audit --no-fund
+
+COPY koa-server/tsconfig.json ./
+COPY koa-server/scripts/build.cjs ./scripts/
+COPY koa-server/src/ ./src/
+RUN npm run build && npm prune --omit=dev --offline --no-audit --no-fund
 
 # ---------- 3. 运行 ----------
 FROM node:22-slim
@@ -44,8 +48,9 @@ WORKDIR /app
 ENV NODE_ENV=compose
 
 # 编译好的依赖直接搬过来，运行镜像里不留编译工具链
-COPY --from=server-deps /deps/node_modules ./node_modules
+COPY --from=server-builder /deps/node_modules ./node_modules
 COPY koa-server/ ./
+COPY --from=server-builder /deps/dist ./dist
 COPY --from=admin-builder /build/dist ./public/admin
 
 # 上传目录挂数据卷。不能挂 /app/public —— 那会把上面的 public/admin 盖掉

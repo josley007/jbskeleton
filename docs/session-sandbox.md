@@ -27,7 +27,7 @@
 
 AWS EC2、腾讯云 CVM、阿里云 ECS 可以使用同一份配置。以下步骤面向安装了 Docker Engine 和 Compose v2 的 Linux 服务器。
 
-1. 首次部署复制 `.env.example` 为 `.env`。设置 `JWT_SECRET`、`ADMIN_PASSWORD`（首次创建管理员时使用）和 Agent 模型的 `AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`。
+1. 在仓库根目录运行 `node init-compose.js`，向根 `.env` 补齐 `JWT_SECRET` 和 `ADMIN_PASSWORD`。环境变量优先，后者仅用于创建缺失的管理员。另行设置模型的 `AGENT_BASE_URL`、`AGENT_API_KEY`、`AGENT_MODEL`。
 2. 在同一个 `.env` 中设置 `COMPOSE_PROFILES=sandbox`，给 `SANDBOX_TOKEN` 填入独立随机值。Linux 可用 `openssl rand -hex 32` 生成。保留 `SANDBOX_URL` 为空，Compose 会使用内网服务名连接 broker。
 3. 在仓库根目录运行 `docker compose up -d --build`。用 `docker compose ps -a` 查看状态：app、mongo、embedding 和 sandbox-broker 应在运行，sandbox-image 应在验证依赖后以状态 0 退出。
 4. 登录后台，在 Agent 对话中要求“用 Python 制作一页 PDF 并保存为 report.pdf”。打开会话文件下载 PDF，再发一条消息让 Agent 修改。启动后的沙盒执行不需要联网。

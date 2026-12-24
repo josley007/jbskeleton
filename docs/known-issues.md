@@ -131,10 +131,10 @@
   前端的 `@vue/eslint-config-typescript` 14 比 12 严了一档，把 `no-explicit-any` 和
   `no-unused-vars` 调回原来的力度（fast-crud 的回调签名里 `any` 是惯用写法）。
 
-## 由此带来的两个行为变化
+## 升级时的凭据和登录变化
 
-- **`JWT_SECRET` 现在是必填**。没配的话服务启动就抛错退出（以前会静默使用一个公开的默认密钥）。
-  `.env.development` 里已经有默认值；生产环境记得在 `.env` 里配。
+- **每个环境需要独立的 `JWT_SECRET`。** 开发启动时会在 `koa-server/.env.local` 补齐缺失的密钥。Compose 在根目录运行 `node init-compose.js` 初始化 `.env`。独立生产进程请提前提供密钥。
+- **旧版固定管理员口令有泄露风险。** `ADMIN_PASSWORD` 环境变量优先，初始化不会重设已有账号。使用过旧版的项目应主动改密，并按[历史风险处置指南](setup.md#历史风险处置)排查日志、旧令牌和仓库副本。
 - **老 token 全部失效**。改用 `verify` 之后，用旧密钥签发或伪造的 token 一律 401，需要重新登录。
 
 ---
